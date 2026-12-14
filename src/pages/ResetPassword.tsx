@@ -52,7 +52,7 @@ const ResetPassword = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <Card className="w-full max-w-md border-border/50 bg-card/80 backdrop-blur-sm">
+      <Card className="w-full max-w-md border-border/50 bg-card backdrop-blur-sm">
         <CardHeader><CardTitle className="font-display text-2xl">Set New Password</CardTitle></CardHeader>
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4">

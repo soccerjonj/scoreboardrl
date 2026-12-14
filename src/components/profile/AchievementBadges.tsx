@@ -12,7 +12,7 @@ type Props = {
 
 export default function AchievementBadges({ badges, earnedCount, totalCount }: Props) {
   return (
-    <Card className="border-border/50 bg-card/80">
+    <Card className="border-border/50 bg-card">
       <CardContent className="pt-4 pb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3 flex items-center justify-between">
           <span className="flex items-center gap-1.5">

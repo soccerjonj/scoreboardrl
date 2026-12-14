@@ -82,7 +82,7 @@ export default function SessionSummaryBanner({
     <>
       <div
         className={cn(
-          "w-full rounded-xl border border-dashed border-primary/30 bg-card/60 overflow-hidden",
+          "w-full rounded-xl border border-dashed border-primary/30 bg-card overflow-hidden",
           "flex items-stretch transition-colors hover:border-primary/50"
         )}
       >
@@ -92,7 +92,7 @@ export default function SessionSummaryBanner({
           className={cn(
             "group flex-1 min-w-0",
             "px-4 py-2.5 flex items-center justify-between gap-3 text-left",
-            "hover:bg-card/80 transition-colors"
+            "hover:bg-card transition-colors"
           )}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -100,18 +100,18 @@ export default function SessionSummaryBanner({
             <span className="text-xs text-muted-foreground shrink-0">Session</span>
             <span className="text-border/60 shrink-0">·</span>
             <span className="text-xs font-mono tabular-nums shrink-0">
-              <span className="text-rl-green font-bold">{summary.wins}W</span>
+              <span className="text-win font-bold">{summary.wins}W</span>
               <span className="text-muted-foreground/60 mx-0.5">-</span>
-              <span className="text-rl-red font-bold">{summary.losses}L</span>
+              <span className="text-loss font-bold">{summary.losses}L</span>
             </span>
             <span className="text-border/60 shrink-0">·</span>
             <span className="text-xs font-semibold text-foreground shrink-0">{winRate}%</span>
             <span className="text-border/60 shrink-0 hidden sm:inline">·</span>
-            <span className="text-[11px] text-muted-foreground shrink-0 hidden sm:inline">
+            <span className="text-2xs text-muted-foreground shrink-0 hidden sm:inline">
               {summary.games} games
             </span>
           </div>
-          <span className="text-[11px] font-semibold text-primary shrink-0 group-hover:translate-x-0.5 transition-transform">
+          <span className="text-2xs font-semibold text-primary shrink-0 group-hover:translate-x-0.5 transition-transform">
             View →
           </span>
         </button>

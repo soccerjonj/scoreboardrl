@@ -156,10 +156,10 @@ export default function SessionSummarySheet({
           className={cn(
             "relative overflow-hidden rounded-2xl border-2 p-5 mb-4",
             winRate >= 60
-              ? "bg-gradient-to-br from-rl-green/15 via-rl-green/5 to-transparent border-rl-green/40"
+              ? "bg-win/10 border-win/40"
               : winRate <= 40
-                ? "bg-gradient-to-br from-rl-red/15 via-rl-red/5 to-transparent border-rl-red/40"
-                : "bg-gradient-to-br from-primary/15 via-primary/5 to-transparent border-primary/40"
+                ? "bg-loss/10 border-loss/40"
+                : "bg-primary/10 border-primary/40"
           )}
         >
           <Sparkles className="absolute -right-2 -top-2 w-20 h-20 text-primary opacity-[0.06]" />
@@ -172,8 +172,8 @@ export default function SessionSummarySheet({
                 className={cn(
                   "w-2.5 h-2.5 rounded-full",
                   r === "win"
-                    ? "bg-rl-green shadow-[0_0_6px_hsl(var(--rl-green)/0.55)]"
-                    : "bg-rl-red shadow-[0_0_6px_hsl(var(--rl-red)/0.45)]"
+                    ? "bg-win"
+                    : "bg-loss"
                 )}
                 title={r === "win" ? "Win" : "Loss"}
               />
@@ -183,21 +183,21 @@ export default function SessionSummarySheet({
           {/* Big numbers row */}
           <div className="flex items-end justify-between gap-3 mb-4">
             <div>
-              <p className="font-display text-4xl font-black leading-none tracking-tight tabular-nums">
-                <span className="text-rl-green">{summary.wins}</span>
+              <p className="font-display text-4xl font-bold leading-none tracking-tight tabular-nums">
+                <span className="text-win">{summary.wins}</span>
                 <span className="text-muted-foreground/40 mx-2">–</span>
-                <span className="text-rl-red">{summary.losses}</span>
+                <span className="text-loss">{summary.losses}</span>
               </p>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-bold mt-1.5">
+              <p className="text-2xs uppercase tracking-[0.2em] text-muted-foreground font-bold mt-1.5">
                 Wins · Losses
               </p>
             </div>
             <div className="text-right">
-              <p className="font-display text-4xl font-black leading-none text-primary tabular-nums">
+              <p className="font-display text-4xl font-bold leading-none text-primary tabular-nums">
                 {winRate}
                 <span className="text-2xl">%</span>
               </p>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-bold mt-1.5">
+              <p className="text-2xs uppercase tracking-[0.2em] text-muted-foreground font-bold mt-1.5">
                 Win Rate
               </p>
             </div>
@@ -206,21 +206,21 @@ export default function SessionSummarySheet({
           {/* 5-col stat split */}
           <div className="grid grid-cols-5 divide-x divide-foreground/[0.06]">
             {[
-              { label: "G",   value: summary.totals.goals,   avg: summary.averages.goalsPerGame,   color: "text-rl-orange" },
-              { label: "A",   value: summary.totals.assists, avg: summary.averages.assistsPerGame, color: "text-rl-blue" },
-              { label: "SV",  value: summary.totals.saves,   avg: summary.averages.savesPerGame,   color: "text-cyan-400" },
+              { label: "G",   value: summary.totals.goals,   avg: summary.averages.goalsPerGame,   color: "text-foreground" },
+              { label: "A",   value: summary.totals.assists, avg: summary.averages.assistsPerGame, color: "text-foreground" },
+              { label: "SV",  value: summary.totals.saves,   avg: summary.averages.savesPerGame,   color: "text-foreground" },
               { label: "SH",  value: summary.totals.shots,   avg: summary.averages.shotsPerGame,   color: "text-muted-foreground/80" },
-              { label: "MVP", value: summary.totals.mvps,    avg: null,                            color: "text-yellow-400" },
+              { label: "MVP", value: summary.totals.mvps,    avg: null,                            color: "text-gold" },
             ].map(({ label, value, avg, color }) => (
               <div key={label} className="flex flex-col items-center justify-center px-1">
                 <span className={cn("font-display font-bold text-2xl leading-none tabular-nums", color)}>
                   {value}
                 </span>
-                <span className="text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1">
+                <span className="text-2xs uppercase tracking-[0.15em] text-muted-foreground mt-1">
                   {label}
                 </span>
                 {avg !== null && (
-                  <span className="text-[10px] font-mono text-muted-foreground/70 mt-0.5 tabular-nums">
+                  <span className="text-2xs font-mono text-muted-foreground/70 mt-0.5 tabular-nums">
                     {avg.toFixed(1)}/g
                   </span>
                 )}
@@ -233,14 +233,14 @@ export default function SessionSummarySheet({
               thresholds. */}
           {summary.averages.contributionAvg > 0 && (
             <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border/30">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <span className="text-2xs uppercase tracking-wider text-muted-foreground font-semibold">
                 Avg contribution
               </span>
               <span
                 className={cn(
                   "ml-auto font-mono font-bold text-sm tabular-nums",
                   summary.averages.contributionAvg >= 120
-                    ? "text-rl-purple"
+                    ? "text-gold"
                     : summary.averages.contributionAvg >= 90
                       ? "text-primary"
                       : "text-muted-foreground"
@@ -261,27 +261,27 @@ export default function SessionSummarySheet({
           summary.badges.sniperShootingPct !== null) && (
           <div className="flex items-center gap-1.5 flex-wrap mb-4">
             {summary.badges.bestStreak >= 3 && (
-              <span className="px-2.5 py-1 rounded-full bg-rl-orange/10 border border-rl-orange/30 text-rl-orange font-semibold text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-team-orange/10 border border-team-orange/30 text-team-orange font-semibold text-xs">
                 🔥 {summary.badges.bestStreak} streak
               </span>
             )}
             {summary.badges.mvpCount > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-yellow-400/10 border border-yellow-400/30 text-yellow-400 font-semibold text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold font-semibold text-xs">
                 🏆 {summary.badges.mvpCount} MVP{summary.badges.mvpCount === 1 ? "" : "s"}
               </span>
             )}
             {summary.badges.hatTrickGames > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-rl-purple/10 border border-rl-purple/30 text-rl-purple font-semibold text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-gold/10 border border-gold/30 text-gold font-semibold text-xs">
                 ⚡ Hat trick
               </span>
             )}
             {summary.badges.wallGames > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-cyan-400/10 border border-cyan-400/30 text-cyan-400 font-semibold text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-secondary border border-border text-foreground font-semibold text-xs">
                 🛡 Wall
               </span>
             )}
             {summary.badges.sniperShootingPct !== null && (
-              <span className="px-2.5 py-1 rounded-full bg-rl-blue/10 border border-rl-blue/30 text-rl-blue font-semibold text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-team-blue/10 border border-team-blue/30 text-team-blue font-semibold text-xs">
                 🎯 Sniper {Math.round(summary.badges.sniperShootingPct)}%
               </span>
             )}
@@ -291,7 +291,7 @@ export default function SessionSummarySheet({
         {/* ── MODES BREAKDOWN ─────────────────────────────────────────── */}
         {summary.byMode.length > 0 && (
           <div className="mb-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
+            <p className="text-2xs uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
               Modes
             </p>
             <div className="space-y-1.5">
@@ -306,17 +306,17 @@ export default function SessionSummarySheet({
                       <span className="text-xs font-display font-bold truncate">
                         {MODE_DISPLAY[m.modeLabel] ?? m.modeLabel}
                       </span>
-                      <span className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                      <span className="text-2xs text-muted-foreground uppercase tracking-wider">
                         {m.categoryLabel}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs font-mono tabular-nums">
-                        <span className="text-rl-green font-bold">{m.wins}</span>
+                        <span className="text-win font-bold">{m.wins}</span>
                         <span className="text-muted-foreground/60">-</span>
-                        <span className="text-rl-red font-bold">{m.losses}</span>
+                        <span className="text-loss font-bold">{m.losses}</span>
                       </span>
-                      <span className="text-[10px] text-muted-foreground font-mono w-8 text-right">
+                      <span className="text-2xs text-muted-foreground font-mono w-8 text-right">
                         {wr}%
                       </span>
                     </div>
@@ -330,16 +330,16 @@ export default function SessionSummarySheet({
         {/* ── PEAKS ──────────────────────────────────────────────────── */}
         {(summary.best || summary.worst) && summary.games >= 3 && (
           <div className="mb-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
+            <p className="text-2xs uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
               Peaks
             </p>
             <div className="space-y-2">
               {summary.best && (
                 <MomentRow
-                  icon={<Trophy className="w-4 h-4 text-yellow-400 shrink-0" />}
+                  icon={<Trophy className="w-4 h-4 text-gold shrink-0" />}
                   label="Best game"
                   moment={summary.best}
-                  accent="text-yellow-400"
+                  accent="text-gold"
                 />
               )}
               {summary.worst && summary.worst.gameId !== summary.best?.gameId && (
@@ -357,7 +357,7 @@ export default function SessionSummarySheet({
         {/* ── PLAYED WITH ────────────────────────────────────────────── */}
         {summary.friends.length > 0 && (
           <div className="mb-4">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
+            <p className="text-2xs uppercase tracking-wider text-muted-foreground font-bold mb-2 px-0.5">
               Played With
             </p>
             <div className="space-y-1.5">
@@ -384,10 +384,10 @@ export default function SessionSummarySheet({
                       )}
                       <div className="min-w-0">
                         <p className="text-sm font-display font-bold truncate">{f.displayName}</p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-2xs text-muted-foreground">
                           {f.gamesTogether} game{f.gamesTogether === 1 ? "" : "s"} together
                           {f.mvps > 0 && (
-                            <span className="text-yellow-400 font-bold ml-1.5">
+                            <span className="text-gold font-bold ml-1.5">
                               · {f.mvps} MVP{f.mvps === 1 ? "" : "s"}
                             </span>
                           )}
@@ -397,11 +397,11 @@ export default function SessionSummarySheet({
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <p className="font-mono text-sm font-bold tabular-nums">
-                          <span className="text-rl-green">{f.wins}</span>
+                          <span className="text-win">{f.wins}</span>
                           <span className="text-muted-foreground/60">-</span>
-                          <span className="text-rl-red">{f.losses}</span>
+                          <span className="text-loss">{f.losses}</span>
                         </p>
-                        <p className="text-[10px] text-muted-foreground font-mono">{wr}%</p>
+                        <p className="text-2xs text-muted-foreground font-mono">{wr}%</p>
                       </div>
                       {f.contributionAvg > 0 && f.teamSize > 1 && (
                         <div className="w-16 shrink-0">
@@ -473,9 +473,9 @@ function MomentRow({
         {icon}
         <div className="min-w-0">
           <p className={cn("text-xs font-semibold uppercase tracking-wider", accent)}>{label}</p>
-          <p className="text-[11px] text-muted-foreground truncate">
+          <p className="text-2xs text-muted-foreground truncate">
             {MODE_DISPLAY[moment.gameMode] ?? moment.gameMode}{" "}
-            <span className={cn("font-bold", isWin ? "text-rl-green" : "text-rl-red")}>
+            <span className={cn("font-bold", isWin ? "text-win" : "text-loss")}>
               {isWin ? "WIN" : "LOSS"}
             </span>{" "}
             · {moment.teamGoalsFor}-{moment.teamGoalsAgainst}
@@ -484,9 +484,9 @@ function MomentRow({
       </div>
       <div className="text-right shrink-0">
         <p className="font-mono text-xs font-bold tabular-nums">{moment.score}</p>
-        <p className="text-[10px] text-muted-foreground font-mono">
+        <p className="text-2xs text-muted-foreground font-mono">
           {moment.goals}G {moment.assists}A {moment.saves}SV
-          {moment.isMvp && <span className="text-yellow-400 ml-1">★</span>}
+          {moment.isMvp && <span className="text-gold ml-1">★</span>}
         </p>
       </div>
     </div>

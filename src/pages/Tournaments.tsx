@@ -144,7 +144,7 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
   return (
     <Card ref={cardRef as any} className={cn(
       "overflow-hidden transition-all scroll-mt-20",
-      isWinner && "border-yellow-400/30",
+      isWinner && "border-gold/30",
       isEliminated && "border-border/40",
       isActive && "border-primary/30",
       autoExpand && "ring-2 ring-primary/30",
@@ -152,9 +152,9 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
       {/* Top stripe */}
       <div className={cn(
         "h-0.5 w-full",
-        isWinner && "bg-gradient-to-r from-yellow-400/80 via-yellow-400/40 to-transparent",
-        isEliminated && "bg-gradient-to-r from-rl-red/60 via-rl-red/20 to-transparent",
-        isActive && "bg-gradient-to-r from-primary/60 via-primary/20 to-transparent",
+        isWinner && "bg-gold",
+        isEliminated && "bg-loss",
+        isActive && "bg-primary",
       )} />
 
       <CardContent className="py-3 px-4">
@@ -162,7 +162,7 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
           <div className="flex items-center gap-2 min-w-0">
             <Trophy className={cn(
               "w-4 h-4 shrink-0",
-              isWinner ? "text-yellow-400" : isActive ? "text-primary" : "text-muted-foreground"
+              isWinner ? "text-gold" : isActive ? "text-primary" : "text-muted-foreground"
             )} />
             <div className="text-left min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -170,22 +170,22 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
                   {tournament.game_mode} {TOURNAMENT_TYPE_LABELS[tournament.tournament_type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? tournament.tournament_type}
                 </span>
                 {tournament.tournament_type !== "soccar" && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground border-border/50">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-muted-foreground border-border/50">
                     Special
                   </Badge>
                 )}
                 {isWinner && (
-                  <Badge className="text-[10px] px-1.5 py-0 bg-yellow-400/20 text-yellow-400 border-yellow-400/30">
+                  <Badge className="text-2xs px-1.5 py-0 bg-gold/20 text-gold border-gold/30">
                     Champion
                   </Badge>
                 )}
                 {isEliminated && bracketRounds.length > 0 && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-rl-red border-rl-red/30">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-loss border-loss/30">
                     Out · {highestRound(bracketRounds)}
                   </Badge>
                 )}
                 {isActive && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-primary border-primary/30 animate-pulse">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-primary border-primary/30 animate-pulse">
                     Live
                   </Badge>
                 )}
@@ -236,7 +236,7 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
                   ].map(({ label, value }) => (
                     <div key={label} className="flex flex-col items-center py-2 rounded-lg bg-background/60">
                       <span className="font-display font-bold text-base">{value}</span>
-                      <span className="text-[10px] text-muted-foreground">{label}</span>
+                      <span className="text-2xs text-muted-foreground">{label}</span>
                     </div>
                   ))}
                 </div>
@@ -255,18 +255,18 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
                     return (
                       <div key={g.id} className={cn(
                         "flex items-center gap-3 px-3 py-2 rounded-lg border",
-                        isWin ? "border-rl-green/20 bg-rl-green/5" : "border-rl-red/20 bg-rl-red/5"
+                        isWin ? "border-win/20 bg-win/5" : "border-loss/20 bg-loss/5"
                       )}>
                         <span className={cn(
                           "text-xs font-display font-bold",
-                          isWin ? "text-rl-green" : "text-rl-red"
+                          isWin ? "text-win" : "text-loss"
                         )}>
                           {isWin ? "WIN" : "LOSS"}
                         </span>
                         <span className="text-xs text-muted-foreground">{format(new Date(g.played_at), "h:mm a")}</span>
                         <div className="flex-1 flex flex-wrap gap-1">
                           {g.game_players.map((p) => (
-                            <span key={p.id} className="text-[10px] text-muted-foreground">
+                            <span key={p.id} className="text-2xs text-muted-foreground">
                               {p.player_name} ({p.score})
                             </span>
                           ))}

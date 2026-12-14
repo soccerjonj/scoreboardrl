@@ -278,7 +278,7 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
   return (
     <Card ref={cardRef as any} className={cn(
       "overflow-hidden transition-all scroll-mt-20",
-      isWinner && "border-yellow-400/30",
+      isWinner && "border-gold/30",
       isEliminated && "border-border/40",
       isActive && "border-primary/30",
       autoExpand && "ring-2 ring-primary/30",
@@ -286,9 +286,9 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
       {/* Top stripe */}
       <div className={cn(
         "h-0.5 w-full",
-        isWinner && "bg-gradient-to-r from-yellow-400/80 via-yellow-400/40 to-transparent",
-        isEliminated && "bg-gradient-to-r from-rl-red/60 via-rl-red/20 to-transparent",
-        isActive && "bg-gradient-to-r from-primary/60 via-primary/20 to-transparent",
+        isWinner && "bg-gold",
+        isEliminated && "bg-loss",
+        isActive && "bg-primary",
       )} />
 
       <CardContent className="py-3 px-4">
@@ -296,7 +296,7 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
           <div className="flex items-center gap-2 min-w-0">
             <Trophy className={cn(
               "w-4 h-4 shrink-0",
-              isWinner ? "text-yellow-400" : isActive ? "text-primary" : "text-muted-foreground"
+              isWinner ? "text-gold" : isActive ? "text-primary" : "text-muted-foreground"
             )} />
             <div className="text-left min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
@@ -304,22 +304,22 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                   {tournament.game_mode} {TOURNAMENT_TYPE_LABELS[tournament.tournament_type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? tournament.tournament_type}
                 </span>
                 {tournament.tournament_type !== "soccar" && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground border-border/50">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-muted-foreground border-border/50">
                     Special
                   </Badge>
                 )}
                 {isWinner && (
-                  <Badge className="text-[10px] px-1.5 py-0 bg-yellow-400/20 text-yellow-400 border-yellow-400/30">
+                  <Badge className="text-2xs px-1.5 py-0 bg-gold/20 text-gold border-gold/30">
                     Champion
                   </Badge>
                 )}
                 {isEliminated && bracketRounds.length > 0 && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-rl-red border-rl-red/30">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-loss border-loss/30">
                     Out · {highestRound(bracketRounds)}
                   </Badge>
                 )}
                 {isActive && (
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-primary border-primary/30 animate-pulse">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-primary border-primary/30 animate-pulse">
                     Live
                   </Badge>
                 )}
@@ -374,11 +374,11 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
             {games.length > 0 && aggregatedPlayers.length > 0 && (() => {
               // Outcome-themed accent for the hero banner
               const heroBg = isWinner
-                ? "bg-gradient-to-br from-yellow-400/20 via-yellow-400/10 to-transparent border-yellow-400/40"
+                ? "bg-gold/10 border-gold/40"
                 : isEliminated
-                  ? "bg-gradient-to-br from-rl-red/15 via-rl-red/8 to-transparent border-rl-red/30"
-                  : "bg-gradient-to-br from-primary/15 via-primary/8 to-transparent border-primary/40";
-              const heroAccent = isWinner ? "text-yellow-400" : isEliminated ? "text-rl-red" : "text-primary";
+                  ? "bg-loss/10 border-loss/30"
+                  : "bg-primary/10 border-primary/40";
+              const heroAccent = isWinner ? "text-gold" : isEliminated ? "text-loss" : "text-primary";
 
               return (
                 <div>
@@ -390,13 +390,13 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                     {/* Top line: Title + win/loss tally + per-game W/L history */}
                     <div className="relative flex items-end justify-between gap-3 mb-4 flex-wrap">
                       <div>
-                        <p className={cn("text-[10px] uppercase tracking-[0.2em] font-bold mb-1", heroAccent)}>
+                        <p className={cn("text-2xs uppercase tracking-[0.2em] font-bold mb-1", heroAccent)}>
                           {isViewerSubject ? "Team Recap" : `${ownerProfile?.name ?? "Their"} Team Recap`}
                         </p>
                         <p className="font-display text-3xl font-bold leading-none">
-                          <span className="text-rl-green">{wins}</span>
+                          <span className="text-win">{wins}</span>
                           <span className="text-muted-foreground/60 mx-1.5">–</span>
-                          <span className="text-rl-red">{totalGames - wins}</span>
+                          <span className="text-loss">{totalGames - wins}</span>
                         </p>
                       </div>
                       {/* Per-game W/L dot history */}
@@ -407,8 +407,8 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                             className={cn(
                               "w-2.5 h-2.5 rounded-full",
                               g.result === "win"
-                                ? "bg-rl-green shadow-[0_0_6px_hsl(var(--rl-green)/0.5)]"
-                                : "bg-rl-red shadow-[0_0_6px_hsl(var(--rl-red)/0.5)]"
+                                ? "bg-win"
+                                : "bg-loss"
                             )}
                             title={g.result === "win" ? "Win" : "Loss"}
                           />
@@ -419,15 +419,15 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                     {/* Big stats line — horizontal split, scoreboard-style */}
                     <div className="relative grid grid-cols-5 divide-x divide-foreground/[0.06]">
                       {[
-                        { label: "Goals",   value: teamTotals.goals,   color: "text-rl-orange" },
-                        { label: "Assists", value: teamTotals.assists, color: "text-rl-blue" },
-                        { label: "Saves",   value: teamTotals.saves,   color: "text-cyan-400" },
+                        { label: "Goals",   value: teamTotals.goals,   color: "text-foreground" },
+                        { label: "Assists", value: teamTotals.assists, color: "text-foreground" },
+                        { label: "Saves",   value: teamTotals.saves,   color: "text-foreground" },
                         { label: "Shots",   value: teamTotals.shots,   color: "text-muted-foreground/80" },
-                        { label: "MVPs",    value: teamTotals.mvps,    color: "text-yellow-400" },
+                        { label: "MVPs",    value: teamTotals.mvps,    color: "text-gold" },
                       ].map(({ label, value, color }) => (
                         <div key={label} className="flex flex-col items-center justify-center px-1">
                           <span className={cn("font-display font-bold text-2xl leading-none tabular-nums", color)}>{value}</span>
-                          <span className="text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
+                          <span className="text-2xs uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
                         </div>
                       ))}
                     </div>
@@ -459,25 +459,25 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                                 {p.displayName || <span className="italic text-muted-foreground">Unknown</span>}
                               </span>
                               {p.isUser && isViewerSubject && (
-                                <span className="text-[9px] uppercase tracking-wider text-primary/70 font-bold shrink-0">You</span>
+                                <span className="text-2xs uppercase tracking-wider text-primary/70 font-bold shrink-0">You</span>
                               )}
                             </div>
-                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
+                            <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
                               {p.gamesCount}{p.gamesCount === 1 ? " game" : " games"}
                             </span>
                           </div>
 
                           <div className="flex items-center gap-3 font-mono text-xs flex-wrap pl-3">
-                            <span className="text-rl-orange tabular-nums">{p.goals}G</span>
-                            <span className="text-rl-blue tabular-nums">{p.assists}A</span>
-                            <span className="text-cyan-400 tabular-nums">{p.saves}SV</span>
+                            <span className="text-foreground tabular-nums">{p.goals}G</span>
+                            <span className="text-foreground tabular-nums">{p.assists}A</span>
+                            <span className="text-foreground tabular-nums">{p.saves}SV</span>
                             <span className="text-muted-foreground tabular-nums">{p.shots}SH</span>
                             {p.mvps > 0 && (
-                              <span className="text-yellow-400 font-bold tabular-nums">{p.mvps} MVP</span>
+                              <span className="text-gold font-bold tabular-nums">{p.mvps} MVP</span>
                             )}
                             {avgContrib !== null && teamSize > 1 && (
                               <div className="ml-auto flex items-center gap-1.5 min-w-0">
-                                <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
+                                <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
                                 <div className="w-16 shrink-0">
                                   <CarryMeter score={avgContrib} teamSize={teamSize} size="sm" />
                                 </div>
@@ -526,8 +526,8 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                             <Badge
                               variant="outline"
                               className={cn(
-                                "text-[10px] px-1.5 py-0 font-bold",
-                                isWin ? "text-rl-green border-rl-green/30" : "text-rl-red border-rl-red/30"
+                                "text-2xs px-1.5 py-0 font-bold",
+                                isWin ? "text-win border-win/30" : "text-loss border-loss/30"
                               )}
                             >
                               {isWin ? "WIN" : "LOSS"}
@@ -550,19 +550,19 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                           <div className="border-t border-border/20 px-2 pb-2 pt-2">
                             {/* Column headers — match ActivityFeed scoreboard layout */}
                             <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-                              <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                              <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                              <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-                              <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-                              <span className="text-[9px] text-muted-foreground font-semibold text-right">SV</span>
-                              <span className="text-[9px] text-muted-foreground font-semibold text-right">SH</span>
+                              <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                              <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                              <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+                              <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+                              <span className="text-2xs text-muted-foreground font-semibold text-right">SV</span>
+                              <span className="text-2xs text-muted-foreground font-semibold text-right">SH</span>
                             </div>
 
                             {groups.map((group, gi) => (
                               <div key={gi} className="mb-1">
                                 {group.label && (
                                   <p className={cn(
-                                    "text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
+                                    "text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
                                     group.isMyTeam ? "text-primary/80" : "text-muted-foreground"
                                   )}>
                                     {group.label}
@@ -589,7 +589,7 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
                                             {p.player_name || "—"}
                                           </span>
                                           {p.is_mvp && (
-                                            <span className="shrink-0 text-[9px] text-yellow-400 font-bold leading-snug">MVP</span>
+                                            <span className="shrink-0 text-2xs text-gold font-bold leading-snug">MVP</span>
                                           )}
                                         </div>
                                         {showMeter && (

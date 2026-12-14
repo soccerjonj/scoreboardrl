@@ -727,7 +727,7 @@ const LogGame = () => {
         {!isTournamentActive && (
           <button
             onClick={() => setShowStartTournament(true)}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-border/40 bg-card/60 hover:bg-card/90 hover:border-primary/30 transition-colors text-left"
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-border/40 bg-card hover:bg-card hover:border-primary/30 transition-colors text-left"
           >
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-muted-foreground shrink-0" />
@@ -738,7 +738,7 @@ const LogGame = () => {
         )}
 
         {step === "upload" && (
-          <Card className="border-border/50 bg-card/80">
+          <Card className="border-border/50 bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="font-display text-xl">Upload Scoreboard</CardTitle>
               {isTournamentActive && activeTournament ? (
@@ -781,7 +781,7 @@ const LogGame = () => {
                 <div className="rounded-lg border border-border/50 bg-muted/20 p-3 space-y-3">
                   {/* Competitive extras */}
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Competitive</p>
+                    <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Competitive</p>
                     <div className="flex flex-wrap gap-1.5">
                       {(["rumble_3v3", "hoops_2v2", "snowday_3v3", "dropshot_3v3", "heatseeker_2v2"] as GameMode[]).map((m) => {
                         const labels: Record<string, string> = {
@@ -803,7 +803,7 @@ const LogGame = () => {
 
                   {/* Casual */}
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Casual</p>
+                    <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Casual</p>
                     <div className="flex flex-wrap gap-1.5">
                       {(["1v1", "2v2", "3v3", "4v4", "rumble_3v3", "hoops_2v2", "snowday_3v3", "dropshot_3v3", "heatseeker_2v2"] as GameMode[]).map((m) => {
                         const labels: Record<string, string> = {
@@ -878,7 +878,7 @@ const LogGame = () => {
                 ▸ Mode + Type + Played-at as inline editable chips (popovers don't
                   reflow the card layout when opened)
                 ▸ Rank update inline section (only when ranked Soccar) */}
-            <Card className="border-border/50 bg-card/80">
+            <Card className="border-border/50 bg-card">
               <CardContent className="pt-5 pb-4 space-y-4">
                 {/* Result toggle */}
                 <div className="grid grid-cols-2 gap-2">
@@ -888,7 +888,7 @@ const LogGame = () => {
                     className={cn(
                       "py-3 rounded-xl border-2 font-display font-bold text-lg transition-all",
                       result === "win"
-                        ? "bg-rl-green/15 border-rl-green text-rl-green shadow-[0_0_18px_hsl(var(--rl-green)/0.25)]"
+                        ? "bg-win/15 border-win text-win"
                         : "bg-card/40 border-border/40 text-muted-foreground hover:border-border/70"
                     )}
                   >
@@ -900,7 +900,7 @@ const LogGame = () => {
                     className={cn(
                       "py-3 rounded-xl border-2 font-display font-bold text-lg transition-all",
                       result === "loss"
-                        ? "bg-rl-red/15 border-rl-red text-rl-red shadow-[0_0_18px_hsl(var(--rl-red)/0.25)]"
+                        ? "bg-loss/15 border-loss text-loss"
                         : "bg-card/40 border-border/40 text-muted-foreground hover:border-border/70"
                     )}
                   >
@@ -962,7 +962,7 @@ const LogGame = () => {
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-72 p-3 space-y-2.5">
                       <div>
-                        <Label htmlFor="played-at-pop" className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Label htmlFor="played-at-pop" className="text-2xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                           <Clock className="w-3 h-3" /> Played at
                         </Label>
                         <Input
@@ -988,13 +988,13 @@ const LogGame = () => {
                           }}
                         />
                       </div>
-                      <p className="text-[10px] text-muted-foreground/70 leading-snug">
+                      <p className="text-2xs text-muted-foreground/70 leading-snug">
                         Defaults to now. Backdate this if you're catching up on a game from earlier.
                       </p>
                       <button
                         type="button"
                         onClick={() => setPlayedAt(new Date().toISOString())}
-                        className="w-full text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors py-1 border border-border/30 rounded-md"
+                        className="w-full text-2xs uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors py-1 border border-border/30 rounded-md"
                       >
                         Reset to now
                       </button>
@@ -1005,7 +1005,7 @@ const LogGame = () => {
                 {/* Rank update — only for ranked Soccar */}
                 {gameType === "competitive" && STANDARD_MODES.includes(gameMode as any) && (
                   <div className="rounded-xl border border-border/40 bg-card/40 p-3 space-y-3">
-                    <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <Label className="text-2xs uppercase tracking-wider text-muted-foreground">
                       Rank Update
                     </Label>
 
@@ -1013,8 +1013,8 @@ const LogGame = () => {
                     <div className="grid grid-cols-3 gap-2">
                       {([
                         { value: "none", label: "No change",    color: "border-border/50 text-muted-foreground" },
-                        { value: "up",   label: "Up ↑",         color: "border-rl-green/50 text-rl-green" },
-                        { value: "down", label: "Down ↓",       color: "border-rl-red/50 text-rl-red" },
+                        { value: "up",   label: "Up ↑",         color: "border-win/50 text-win" },
+                        { value: "down", label: "Down ↓",       color: "border-loss/50 text-loss" },
                       ] as const).map((opt) => (
                         <button
                           key={opt.value}
@@ -1023,7 +1023,7 @@ const LogGame = () => {
                           className={cn(
                             "py-1.5 rounded-md text-xs font-semibold border transition-all",
                             divisionChange === opt.value
-                              ? `${opt.color} bg-card/80`
+                              ? `${opt.color} bg-card`
                               : "border-border/30 text-muted-foreground/60 hover:border-border/50 hover:text-muted-foreground"
                           )}
                         >
@@ -1033,7 +1033,7 @@ const LogGame = () => {
                     </div>
 
                     {currentRank && divisionChange === "none" && (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-2xs text-muted-foreground">
                         Current rank: {formatRank(currentRank.rank_tier, currentRank.rank_division)}
                       </p>
                     )}
@@ -1041,7 +1041,7 @@ const LogGame = () => {
                     {/* Resulting rank — only when up/down */}
                     {(divisionChange === "up" || divisionChange === "down") && (
                       <div className="space-y-1.5">
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        <p className="text-2xs text-muted-foreground uppercase tracking-wider">
                           Resulting rank
                           {currentRank && (
                             <span className="normal-case ml-1 text-muted-foreground/60">
@@ -1098,7 +1098,7 @@ const LogGame = () => {
                     {/* MMR inputs — single compact row */}
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/30">
                       <div className="space-y-1">
-                        <Label htmlFor="mmr" className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <Label htmlFor="mmr" className="text-2xs uppercase tracking-wider text-muted-foreground">
                           MMR after
                         </Label>
                         <Input
@@ -1111,7 +1111,7 @@ const LogGame = () => {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="mmrChange" className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <Label htmlFor="mmrChange" className="text-2xs uppercase tracking-wider text-muted-foreground">
                           ± Change
                         </Label>
                         <Input
@@ -1120,7 +1120,7 @@ const LogGame = () => {
                           placeholder="+12"
                           className={cn(
                             "h-8 text-sm",
-                            mmrChange !== null && (mmrChange >= 0 ? "text-rl-green" : "text-rl-red")
+                            mmrChange !== null && (mmrChange >= 0 ? "text-win" : "text-loss")
                           )}
                           value={mmrChange ?? ""}
                           onChange={(e) => setMmrChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -1170,7 +1170,7 @@ const LogGame = () => {
             )}
 
             {/* Player stats */}
-            <Card className="border-border/50 bg-card/80">
+            <Card className="border-border/50 bg-card">
               <CardHeader>
                 <CardTitle className="font-display text-xl">Player Stats</CardTitle>
               </CardHeader>
@@ -1208,9 +1208,9 @@ const LogGame = () => {
 
             {/* Conflict resolution UI */}
             {conflictGame && (
-              <Card className="border-yellow-500/50 bg-yellow-500/5">
+              <Card className="border-gold/50 bg-gold/5">
                 <CardHeader className="pb-3">
-                  <CardTitle className="font-display text-lg flex items-center gap-2 text-yellow-400">
+                  <CardTitle className="font-display text-lg flex items-center gap-2 text-gold">
                     <AlertTriangle className="w-5 h-5 shrink-0" />
                     Stats Conflict Detected
                   </CardTitle>
@@ -1271,7 +1271,7 @@ const LogGame = () => {
                                 (ep) => ep.player_name.toLowerCase() === p.name.toLowerCase()
                               );
                               const diff = (a: number, b: number | undefined) =>
-                                b !== undefined && a !== b ? "text-yellow-400 font-semibold" : "";
+                                b !== undefined && a !== b ? "text-gold font-semibold" : "";
                               return (
                                 <tr key={p.name} className="border-b border-border/30 last:border-0">
                                   <td className="px-2 py-1.5 font-medium truncate max-w-[70px]">{p.name}</td>

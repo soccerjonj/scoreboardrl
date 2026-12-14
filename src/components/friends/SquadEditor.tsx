@@ -147,7 +147,7 @@ export default function SquadEditor({ open, onOpenChange, friends, mode, onSaved
               <Label className="text-xs uppercase tracking-wider text-muted-foreground">
                 Teammates
               </Label>
-              <span className="text-[10px] text-muted-foreground/70 font-mono">
+              <span className="text-2xs text-muted-foreground/70 font-mono">
                 {selectedIds.size}/{MAX_MEMBERS} selected
               </span>
             </div>

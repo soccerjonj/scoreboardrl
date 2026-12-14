@@ -97,7 +97,7 @@ const SquadTab = ({ friends, loadingFriends }: SquadTabProps) => {
             <Users2 className="w-3.5 h-3.5 text-primary" />
             Your Squads
           </p>
-          <p className="text-[11px] text-muted-foreground/70 mt-0.5">
+          <p className="text-2xs text-muted-foreground/70 mt-0.5">
             Save your favorite teammate combos to track chemistry over time.
           </p>
         </div>
@@ -119,7 +119,7 @@ const SquadTab = ({ friends, loadingFriends }: SquadTabProps) => {
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
         </div>
       ) : squads.length === 0 ? (
-        <Card className="border-border/50 bg-card/80 border-dashed">
+        <Card className="border-border/50 bg-card border-dashed">
           <CardContent className="py-10 text-center space-y-3">
             <Users2 className="w-10 h-10 text-muted-foreground/30 mx-auto" />
             <div>

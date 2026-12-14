@@ -47,10 +47,10 @@ export default function SeasonCountdownCard() {
     <div
       className={cn(
         "flex items-center gap-2.5 rounded-xl border px-4 py-2.5",
-        urgent ? "border-yellow-400/30 bg-yellow-400/8" : "border-primary/20 bg-primary/5"
+        urgent ? "border-gold/30 bg-gold/8" : "border-primary/20 bg-primary/5"
       )}
     >
-      <CalendarClock className={cn("w-4 h-4 shrink-0", urgent ? "text-yellow-400" : "text-primary")} />
+      <CalendarClock className={cn("w-4 h-4 shrink-0", urgent ? "text-gold" : "text-primary")} />
       <div className="min-w-0">
         <p className="text-sm font-semibold leading-tight">
           {season.name} ends in {remaining}

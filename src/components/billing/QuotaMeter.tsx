@@ -12,19 +12,19 @@ const QuotaMeter = ({ quota, onUpgradeClick }: QuotaMeterProps) => {
 
   const pct = Math.min(100, Math.round((quota.parsesUsed / quota.quota) * 100));
   const trackColor = quota.isOverLimit
-    ? "bg-rl-red/20"
+    ? "bg-loss/20"
     : quota.nearLimit
-    ? "bg-amber-400/20"
+    ? "bg-gold/20"
     : "bg-primary/20";
   const fillColor = quota.isOverLimit
-    ? "bg-rl-red"
+    ? "bg-loss"
     : quota.nearLimit
-    ? "bg-amber-400"
+    ? "bg-gold"
     : "bg-primary";
   const countColor = quota.isOverLimit
-    ? "text-rl-red"
+    ? "text-loss"
     : quota.nearLimit
-    ? "text-amber-400"
+    ? "text-gold"
     : "text-foreground";
 
   return (

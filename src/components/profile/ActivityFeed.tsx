@@ -50,7 +50,7 @@ function PlayerRow({
             return <span className={nameClasses}>{display}</span>;
           })()}
           {player.isMvp && (
-            <span className="shrink-0 text-[9px] text-yellow-400 font-bold leading-snug flex-shrink-0">
+            <span className="shrink-0 text-2xs text-gold font-bold leading-snug flex-shrink-0">
               MVP
             </span>
           )}
@@ -99,18 +99,18 @@ function Scoreboard({
     <div className="mt-3 pt-3 border-t border-border/40">
       {/* Column headers */}
       <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-        <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-        <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-        <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-        <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-        <span className="text-[9px] text-muted-foreground font-semibold text-right">SV</span>
-        <span className="text-[9px] text-muted-foreground font-semibold text-right">SH</span>
+        <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+        <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+        <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+        <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+        <span className="text-2xs text-muted-foreground font-semibold text-right">SV</span>
+        <span className="text-2xs text-muted-foreground font-semibold text-right">SH</span>
       </div>
       {groups.map((group, gi) => (
         <div key={gi} className="mb-1">
           {group.label && (
             <p className={cn(
-              "text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
+              "text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
               group.isMyTeam ? "text-primary/80" : "text-muted-foreground"
             )}>
               {group.label}
@@ -179,14 +179,14 @@ function GameCard({
   return (
     <Card className={cn(
       "overflow-hidden transition-all duration-200",
-      isWin ? "border-rl-green/20" : "border-rl-red/20"
+      isWin ? "border-win/20" : "border-loss/20"
     )}>
       {/* Gradient top stripe */}
       <div className={cn(
         "h-0.5 w-full",
         isWin
-          ? "bg-gradient-to-r from-rl-green/80 via-rl-green/40 to-transparent"
-          : "bg-gradient-to-r from-rl-red/80 via-rl-red/40 to-transparent"
+          ? "bg-win"
+          : "bg-loss"
       )} />
 
       <CardContent className="py-3 px-4">
@@ -200,8 +200,8 @@ function GameCard({
             <span className={cn(
               "w-1.5 h-8 rounded-full flex-shrink-0 mt-0.5",
               isWin
-                ? "bg-rl-green shadow-[0_0_8px_hsl(var(--rl-green)/0.6)]"
-                : "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]"
+                ? "bg-win"
+                : "bg-loss"
             )} />
 
             <div className="min-w-0 flex-1">
@@ -209,23 +209,23 @@ function GameCard({
               <div className="flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden mb-1">
                 <span className={cn(
                   "font-display font-bold text-sm flex-shrink-0",
-                  isWin ? "text-rl-green" : "text-rl-red"
+                  isWin ? "text-win" : "text-loss"
                 )}>
                   {isWin ? "WIN" : "LOSS"}
                 </span>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0 flex-shrink-0">
+                <Badge variant="outline" className="text-2xs px-1.5 py-0 flex-shrink-0">
                   {game.gameMode}
                 </Badge>
                 <span
                   className={cn(
-                    "text-[10px] truncate",
+                    "text-2xs truncate",
                     isSerious ? "text-foreground/70 font-semibold" : "text-muted-foreground"
                   )}
                 >
                   {categoryLabel}
                 </span>
                 {game.isMvp && (
-                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-400/15 text-yellow-400 flex-shrink-0">
+                  <span className="text-2xs font-bold px-1.5 py-0.5 rounded-full bg-gold/15 text-gold flex-shrink-0">
                     MVP
                   </span>
                 )}
@@ -239,7 +239,7 @@ function GameCard({
                 {hasScore && (
                   <>
                     <span className="font-display font-bold text-base leading-none shrink-0">
-                      <span className={isWin ? "text-rl-green" : "text-rl-red"}>{game.teamGoals}</span>
+                      <span className={isWin ? "text-win" : "text-loss"}>{game.teamGoals}</span>
                       <span className="text-muted-foreground mx-1">–</span>
                       <span className="text-muted-foreground">{game.opponentGoals}</span>
                     </span>
@@ -248,9 +248,9 @@ function GameCard({
                 )}
                 <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
                   <span className="font-bold text-foreground/80">{game.score}</span>
-                  <span className="text-rl-orange">{game.goals}G</span>
-                  <span className="text-rl-blue">{game.assists}A</span>
-                  <span className="text-cyan-400">{game.saves}SV</span>
+                  <span className="text-foreground">{game.goals}G</span>
+                  <span className="text-foreground">{game.assists}A</span>
+                  <span className="text-foreground">{game.saves}SV</span>
                   {game.shots != null && <span className="text-muted-foreground">{game.shots}SH</span>}
                 </div>
                 {/* Date anchored to the far right of the row regardless of stat width */}
@@ -274,8 +274,8 @@ function GameCard({
           <>
             {detailLine && (
               <div className={cn(
-                "mt-3 px-3 py-1.5 rounded-md border text-[11px] inline-flex items-center gap-1.5",
-                category === "tournament"         && "bg-yellow-400/8 border-yellow-400/25 text-yellow-300",
+                "mt-3 px-3 py-1.5 rounded-md border text-2xs inline-flex items-center gap-1.5",
+                category === "tournament"         && "bg-gold/8 border-gold/25 text-gold",
                 category === "special_tournament" && "bg-muted/40 border-border/40 text-muted-foreground",
                 category === "extra_mode"         && "bg-muted/40 border-border/40 text-muted-foreground",
               )}>
@@ -295,8 +295,8 @@ function GameCard({
                 className={cn(
                   "mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors",
                   category === "tournament"
-                    ? "bg-yellow-400/8 border-yellow-400/30 text-yellow-300 hover:bg-yellow-400/15 hover:border-yellow-400/50"
-                    : "bg-card/60 border-border/50 text-foreground hover:bg-card/90 hover:border-border"
+                    ? "bg-gold/8 border-gold/30 text-gold hover:bg-gold/15 hover:border-gold/50"
+                    : "bg-card border-border/50 text-foreground hover:bg-card hover:border-border"
                 )}
               >
                 <span className="text-xs font-semibold">View full tournament stats</span>

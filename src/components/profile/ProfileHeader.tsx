@@ -1,4 +1,5 @@
 import { Link, Pencil, User, Users } from "lucide-react";
+import { tierTextClass, tierColor } from "@/lib/rankColors";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -35,51 +36,15 @@ const RANK_LABELS: Partial<Record<RankTier, string>> = {
   supersonic_legend: "Supersonic Legend",
 };
 
-const RANK_COLORS: Partial<Record<string, string>> = {
-  unranked: "text-muted-foreground",
-  bronze_1: "text-amber-700", bronze_2: "text-amber-700", bronze_3: "text-amber-700",
-  silver_1: "text-slate-400", silver_2: "text-slate-400", silver_3: "text-slate-400",
-  gold_1: "text-yellow-400", gold_2: "text-yellow-400", gold_3: "text-yellow-400",
-  platinum_1: "text-cyan-400", platinum_2: "text-cyan-400", platinum_3: "text-cyan-400",
-  diamond_1: "text-blue-400", diamond_2: "text-blue-400", diamond_3: "text-blue-400",
-  champion_1: "text-purple-400", champion_2: "text-purple-400", champion_3: "text-purple-400",
-  grand_champion_1: "text-red-400", grand_champion_2: "text-red-400", grand_champion_3: "text-red-400",
-  supersonic_legend: "text-primary",
-};
 
-// Avatar ring color + optional glow per rank tier
+// Avatar ring takes the tier colour; no glow, no tinted gradient.
 type RingStyle = { border: string; shadow?: string };
 function getRingStyle(tier: RankTier | undefined): RingStyle {
-  if (!tier || tier === "unranked") return { border: "hsl(var(--border) / 0.7)" };
-  if (tier.startsWith("bronze"))         return { border: "#92400e" };
-  if (tier.startsWith("silver"))         return { border: "#94a3b8" };
-  if (tier.startsWith("gold"))           return { border: "#facc15", shadow: "0 0 10px rgba(250,204,21,0.35)" };
-  if (tier.startsWith("platinum"))       return { border: "#22d3ee", shadow: "0 0 12px rgba(34,211,238,0.35)" };
-  if (tier.startsWith("diamond"))        return { border: "#60a5fa", shadow: "0 0 14px rgba(96,165,250,0.45)" };
-  if (tier.startsWith("champion"))       return { border: "#c084fc", shadow: "0 0 14px rgba(192,132,252,0.45)" };
-  if (tier.startsWith("grand_champion")) return { border: "#f87171", shadow: "0 0 16px rgba(248,113,113,0.5)" };
-  return { border: "hsl(var(--primary))", shadow: "0 0 20px hsl(var(--primary) / 0.55)" };
+  return { border: tierColor(tier) };
 }
 
-// Subtle rank-tinted card background gradient
-function getBgGradient(tier: RankTier | undefined): string {
-  if (!tier || tier === "unranked")
-    return "linear-gradient(135deg, hsl(var(--primary) / 0.08) 0%, transparent 60%)";
-  if (tier.startsWith("bronze"))
-    return "linear-gradient(135deg, rgba(146,64,14,0.13) 0%, transparent 60%)";
-  if (tier.startsWith("silver"))
-    return "linear-gradient(135deg, rgba(148,163,184,0.10) 0%, transparent 60%)";
-  if (tier.startsWith("gold"))
-    return "linear-gradient(135deg, rgba(234,179,8,0.14) 0%, transparent 60%)";
-  if (tier.startsWith("platinum"))
-    return "linear-gradient(135deg, rgba(34,211,238,0.13) 0%, transparent 60%)";
-  if (tier.startsWith("diamond"))
-    return "linear-gradient(135deg, rgba(59,130,246,0.15) 0%, transparent 60%)";
-  if (tier.startsWith("champion"))
-    return "linear-gradient(135deg, rgba(168,85,247,0.15) 0%, transparent 60%)";
-  if (tier.startsWith("grand_champion"))
-    return "linear-gradient(135deg, rgba(239,68,68,0.14) 0%, transparent 60%)";
-  return "linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, rgba(168,85,247,0.10) 60%)";
+function getBgGradient(_tier: RankTier | undefined): string {
+  return "none";
 }
 
 const MODE_LABELS: Partial<Record<GameMode, string>> = {
@@ -225,7 +190,7 @@ export default function ProfileHeader({
               <>
                 <span className="text-border/60">·</span>
                 <div className="flex items-center gap-1">
-                  <span className={cn("font-display font-bold", winRate >= 50 ? "text-rl-green" : "text-rl-red")}>
+                  <span className={cn("font-display font-bold", winRate >= 50 ? "text-win" : "text-loss")}>
                     {winRate}%
                   </span>
                   <span className="text-xs text-muted-foreground">win rate</span>
@@ -240,10 +205,10 @@ export default function ProfileHeader({
           <div className="border-t border-border/30 pt-2.5 space-y-1.5">
             {rankedModes.map((mode) => {
               const rank = ranks[mode];
-              const colorClass = RANK_COLORS[rank.rank_tier] ?? "text-foreground";
+              const colorClass = tierTextClass(rank.rank_tier);
               return (
                 <div key={mode} className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase w-6 shrink-0">
+                  <span className="text-2xs font-bold text-muted-foreground uppercase w-6 shrink-0">
                     {MODE_LABELS[mode]}
                   </span>
                   <img
@@ -258,7 +223,7 @@ export default function ProfileHeader({
                       : ""}
                   </span>
                   {rank.mmr != null && (
-                    <span className="text-[10px] text-muted-foreground font-mono ml-auto">{rank.mmr} MMR</span>
+                    <span className="text-2xs text-muted-foreground font-mono ml-auto">{rank.mmr} MMR</span>
                   )}
                 </div>
               );
@@ -269,7 +234,7 @@ export default function ProfileHeader({
         {/* Squad strip — most played with */}
         {teammates && teammates.length > 0 && (
           <div className="border-t border-border/30 pt-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">Squad</p>
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">Squad</p>
             <div className="flex items-start gap-4">
               {teammates.slice(0, 3).map((tm) => {
                 const winRate = tm.games > 0 ? Math.round((tm.wins / tm.games) * 100) : 0;
@@ -285,8 +250,8 @@ export default function ProfileHeader({
                         : <span className="text-xs font-bold text-muted-foreground">{tm.name.slice(0, 2).toUpperCase()}</span>
                       }
                     </div>
-                    <p className="text-[10px] font-medium text-muted-foreground truncate max-w-[52px] text-center leading-tight">{tm.name}</p>
-                    <span className={cn("text-[9px] font-bold font-mono", winRate >= 50 ? "text-rl-green" : "text-rl-red")}>
+                    <p className="text-2xs font-medium text-muted-foreground truncate max-w-[52px] text-center leading-tight">{tm.name}</p>
+                    <span className={cn("text-2xs font-bold font-mono", winRate >= 50 ? "text-win" : "text-loss")}>
                       {winRate}%
                     </span>
                   </a>

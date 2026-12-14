@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { tierTextClass } from "@/lib/rankColors";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,17 +62,6 @@ const RANK_LABELS: Record<string, string> = {
   supersonic_legend: "SSL",
 };
 
-const RANK_COLORS: Record<string, string> = {
-  unranked: "text-muted-foreground",
-  bronze_1: "text-amber-700", bronze_2: "text-amber-700", bronze_3: "text-amber-700",
-  silver_1: "text-slate-400", silver_2: "text-slate-400", silver_3: "text-slate-400",
-  gold_1: "text-yellow-400", gold_2: "text-yellow-400", gold_3: "text-yellow-400",
-  platinum_1: "text-cyan-400", platinum_2: "text-cyan-400", platinum_3: "text-cyan-400",
-  diamond_1: "text-blue-400", diamond_2: "text-blue-400", diamond_3: "text-blue-400",
-  champion_1: "text-purple-400", champion_2: "text-purple-400", champion_3: "text-purple-400",
-  grand_champion_1: "text-red-400", grand_champion_2: "text-red-400", grand_champion_3: "text-red-400",
-  supersonic_legend: "text-primary",
-};
 
 const getDisplayName = (p?: FriendProfile | null) =>
   p?.rl_account_name?.trim() || p?.username || "Unknown";
@@ -95,7 +85,7 @@ const Avatar = ({
   name: string;
   size?: "sm" | "md" | "lg";
 }) => {
-  const sizeClass = size === "sm" ? "w-8 h-8 text-[10px]" : size === "lg" ? "w-11 h-11 text-sm" : "w-10 h-10 text-xs";
+  const sizeClass = size === "sm" ? "w-8 h-8 text-2xs" : size === "lg" ? "w-11 h-11 text-sm" : "w-10 h-10 text-xs";
   const initials = name.slice(0, 2).toUpperCase();
   return (
     <div className={cn("rounded-full border-2 border-border/60 bg-muted/60 overflow-hidden shrink-0 flex items-center justify-center font-bold text-muted-foreground", sizeClass)}>
@@ -386,7 +376,7 @@ const Friends = () => {
   const getRankBadge = (userId: string, rankMap: Map<string, string>) => {
     const tier = rankMap.get(userId);
     if (!tier || tier === "unranked") return null;
-    return { tier, label: RANK_LABELS[tier] ?? tier, color: RANK_COLORS[tier] ?? "text-foreground" };
+    return { tier, label: RANK_LABELS[tier] ?? tier, color: tierTextClass(tier) };
   };
 
   if (authLoading || loading) {
@@ -421,7 +411,7 @@ const Friends = () => {
               <Users className="w-3.5 h-3.5" />
               Friends
               {accepted.length > 0 && (
-                <span className="bg-primary/20 text-primary text-[10px] font-bold rounded-full px-1.5 leading-none py-0.5">
+                <span className="bg-primary/20 text-primary text-2xs font-bold rounded-full px-1.5 leading-none py-0.5">
                   {accepted.length}
                 </span>
               )}
@@ -467,7 +457,7 @@ const Friends = () => {
                           <span>{name.slice(0, 2).toUpperCase()}</span>
                         )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground truncate w-full text-center leading-tight group-hover:text-foreground transition-colors">
+                      <span className="text-2xs text-muted-foreground truncate w-full text-center leading-tight group-hover:text-foreground transition-colors">
                         {name}
                       </span>
                     </Link>
@@ -483,7 +473,7 @@ const Friends = () => {
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Requests
                   </p>
-                  <span className="bg-amber-500/20 text-amber-400 text-[10px] font-bold rounded-full px-1.5 py-0.5 leading-none">
+                  <span className="bg-gold/20 text-gold text-2xs font-bold rounded-full px-1.5 py-0.5 leading-none">
                     {incoming.length}
                   </span>
                 </div>
@@ -493,7 +483,7 @@ const Friends = () => {
                   return (
                     <div
                       key={req.id}
-                      className="flex items-center gap-3 p-3 rounded-xl border border-border/40 bg-card/60 border-l-2 border-l-amber-400/70"
+                      className="flex items-center gap-3 p-3 rounded-xl border border-border/40 bg-card border-l-2 border-l-gold/70"
                     >
                       <Avatar src={p?.avatar_url ?? null} name={name} />
                       <div className="flex-1 min-w-0">
@@ -554,7 +544,7 @@ const Friends = () => {
 
             {/* Search results */}
             {searchWithStatus.length > 0 && (
-              <div className="rounded-xl border border-border/40 bg-card/60 divide-y divide-border/30 overflow-hidden">
+              <div className="rounded-xl border border-border/40 bg-card divide-y divide-border/30 overflow-hidden">
                 {searchWithStatus.map(({ profile, status, request }) => {
                   const name = getDisplayName(profile);
                   const rank = getRankBadge(profile.user_id, searchRanks);
@@ -565,22 +555,22 @@ const Friends = () => {
                         <p className="font-display text-sm font-semibold truncate">{name}</p>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {shouldShowUsername(profile) && (
-                            <span className="text-[10px] text-muted-foreground">@{profile.username}</span>
+                            <span className="text-2xs text-muted-foreground">@{profile.username}</span>
                           )}
                           {rank && (
                             <div className="flex items-center gap-0.5">
                               <img src={getRankIcon(rank.tier)} alt={rank.label} className="w-3 h-3 object-contain" />
-                              <span className={cn("text-[10px] font-semibold", rank.color)}>{rank.label}</span>
+                              <span className={cn("text-2xs font-semibold", rank.color)}>{rank.label}</span>
                             </div>
                           )}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {status === "accepted" && (
-                          <Badge variant="secondary" className="text-[10px]">Friends</Badge>
+                          <Badge variant="secondary" className="text-2xs">Friends</Badge>
                         )}
                         {status === "outgoing" && (
-                          <Badge variant="outline" className="text-[10px]">Pending</Badge>
+                          <Badge variant="outline" className="text-2xs">Pending</Badge>
                         )}
                         {status === "incoming" && request && (
                           <>
@@ -590,7 +580,7 @@ const Friends = () => {
                         )}
                         {status === "none" && (
                           justSent.has(profile.user_id) ? (
-                            <span className="flex items-center gap-1 text-xs text-rl-green font-medium">
+                            <span className="flex items-center gap-1 text-xs text-win font-medium">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Sent!
                             </span>
@@ -633,7 +623,7 @@ const Friends = () => {
                     const name = getDisplayName(p);
                     const rank = getRankBadge(otherId, friendRanks);
                     return (
-                      <div key={req.id} className="flex items-center gap-3 rounded-xl border border-border/40 bg-card/60 hover:bg-card/80 transition-colors overflow-hidden">
+                      <div key={req.id} className="flex items-center gap-3 rounded-xl border border-border/40 bg-card hover:bg-card transition-colors overflow-hidden">
                         <Link
                           to={`/profile/${otherId}`}
                           className="flex items-center gap-3 flex-1 min-w-0 p-3"
@@ -644,7 +634,7 @@ const Friends = () => {
                             {rank ? (
                               <div className="flex items-center gap-1 mt-0.5">
                                 <img src={getRankIcon(rank.tier)} alt={rank.label} className="w-3.5 h-3.5 object-contain" />
-                                <span className={cn("text-[10px] font-semibold", rank.color)}>{rank.label}</span>
+                                <span className={cn("text-2xs font-semibold", rank.color)}>{rank.label}</span>
                               </div>
                             ) : shouldShowUsername(p) ? (
                               <p className="text-xs text-muted-foreground">@{p!.username}</p>
@@ -699,7 +689,7 @@ const Friends = () => {
                     >
                       <Avatar src={p?.avatar_url ?? null} name={name} size="sm" />
                       <span className="flex-1 text-sm text-muted-foreground truncate">{name}</span>
-                      <Badge variant="outline" className="text-[10px] text-muted-foreground shrink-0">Pending</Badge>
+                      <Badge variant="outline" className="text-2xs text-muted-foreground shrink-0">Pending</Badge>
                       <Button
                         size="sm"
                         variant="ghost"

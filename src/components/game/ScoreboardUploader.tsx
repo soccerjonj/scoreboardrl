@@ -306,7 +306,7 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
                 <div className="absolute inset-0 bg-background/40 backdrop-blur-[1px]" />
                 
                 {/* Scanning line */}
-                <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-[scan_2s_ease-in-out_infinite] shadow-[0_0_15px_hsl(var(--primary)),0_0_30px_hsl(var(--primary)/0.5)]" />
+                <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-[scan_2s_ease-in-out_infinite]" />
                 
                 {/* Corner brackets */}
                 <div className="absolute top-3 left-3 w-6 h-6 border-t-2 border-l-2 border-primary rounded-tl-sm animate-pulse" />
@@ -338,11 +338,11 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
               base64 + mimeType in lastParseInput.current means we can rerun
               the parse without the user having to re-select the file. */}
           {!parsing && parseError && lastParseInput.current && (
-            <div className="rounded-lg border border-rl-red/30 bg-rl-red/5 px-3 py-3 space-y-2">
+            <div className="rounded-lg border border-loss/30 bg-loss/5 px-3 py-3 space-y-2">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-rl-red shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-loss shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-rl-red">Couldn't parse this scoreboard</p>
+                  <p className="text-sm font-semibold text-loss">Couldn't parse this scoreboard</p>
                   <p className="text-xs text-muted-foreground mt-0.5 break-words">
                     {parseError}
                   </p>

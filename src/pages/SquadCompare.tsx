@@ -275,8 +275,8 @@ const SquadCompare = () => {
           {totalGames > 0 ? (
             <p className="text-xs text-muted-foreground">
               {totalGames} game{totalGames === 1 ? "" : "s"} together ·{" "}
-              <span className="text-rl-green font-bold">{wins}W</span>{" "}
-              <span className="text-rl-red font-bold">{totalGames - wins}L</span>
+              <span className="text-win font-bold">{wins}W</span>{" "}
+              <span className="text-loss font-bold">{totalGames - wins}L</span>
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">No together-games yet.</p>
@@ -285,7 +285,7 @@ const SquadCompare = () => {
 
         {/* Empty state */}
         {eligibleMembers.length === 0 ? (
-          <Card className="border-border/50 bg-card/80 border-dashed">
+          <Card className="border-border/50 bg-card border-dashed">
             <CardContent className="py-10 text-center space-y-2">
               <Users2 className="w-8 h-8 text-muted-foreground/30 mx-auto" />
               <p className="text-sm text-muted-foreground">No data to compare yet</p>
@@ -327,13 +327,13 @@ function StatSection({ stat, members }: { stat: StatDef; members: MemberAgg[] })
   const leaderId = rows[0].member.userId;
 
   return (
-    <Card className="border-border/40 bg-card/60">
+    <Card className="border-border/40 bg-card">
       <CardContent className="py-4 px-4 space-y-3">
         <div>
           <p className="text-xs font-display font-bold uppercase tracking-wider text-foreground">
             {stat.label}
           </p>
-          <p className="text-[10px] text-muted-foreground/70 mt-0.5">{stat.description}</p>
+          <p className="text-2xs text-muted-foreground/70 mt-0.5">{stat.description}</p>
         </div>
 
         <div className="space-y-2">
@@ -350,7 +350,7 @@ function StatSection({ stat, members }: { stat: StatDef; members: MemberAgg[] })
               >
                 {/* Name + leader crown */}
                 <div className="flex items-center gap-1.5 w-24 sm:w-32 shrink-0 min-w-0">
-                  {isLeader && <Crown className="w-3.5 h-3.5 text-yellow-400 shrink-0" />}
+                  {isLeader && <Crown className="w-3.5 h-3.5 text-gold shrink-0" />}
                   <span className={cn(
                     "text-xs sm:text-sm font-display font-bold truncate",
                     member.isViewer ? "text-primary" : "text-foreground"
@@ -365,10 +365,10 @@ function StatSection({ stat, members }: { stat: StatDef; members: MemberAgg[] })
                     className={cn(
                       "h-full rounded-full transition-all",
                       isLeader
-                        ? "bg-gradient-to-r from-yellow-400/90 to-yellow-400/60"
+                        ? "bg-gold"
                         : member.isViewer
-                          ? "bg-gradient-to-r from-primary/80 to-primary/40"
-                          : "bg-gradient-to-r from-foreground/40 to-foreground/20"
+                          ? "bg-primary"
+                          : "bg-foreground/10"
                     )}
                     style={{ width: `${Math.max(pct, 4)}%` }}
                   />

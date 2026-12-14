@@ -581,7 +581,7 @@ const Dashboard = () => {
                     const tier = rank?.rank_tier ?? "unranked";
                     const div  = rank?.rank_division;
                     return (
-                      <Card key={mode} className="border-border/50 bg-gradient-card text-center">
+                      <Card key={mode} className="border-border/50 text-center">
                         <CardContent className="pt-4 pb-3 px-2">
                           <p className="text-xs text-muted-foreground font-medium mb-1">{gameModeLabels[mode]}</p>
                           <div className="flex justify-center mb-1">
@@ -605,7 +605,7 @@ const Dashboard = () => {
         })()}
 
         {ranks.length === 0 && (
-          <Card className="border-border/50 bg-card/80 border-dashed">
+          <Card className="border-border/50 bg-card border-dashed">
             <CardContent className="py-4 text-center">
               <p className="text-sm text-muted-foreground">No ranks set yet.</p>
               <Link to="/profile">
@@ -619,62 +619,62 @@ const Dashboard = () => {
         <div className="grid grid-cols-2 gap-3 stagger-children">
           {/* Win Rate */}
           <Card className="relative overflow-hidden border-primary/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent" />
+            <div className="absolute inset-0 bg-primary/10" />
             <CardContent className="pt-4 pb-3 relative">
               <Target className="absolute top-3 right-3 w-4 h-4 text-primary/30" />
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Win Rate</p>
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Win Rate</p>
               <p className="font-display font-bold text-3xl mt-0.5 text-primary"><CountUp to={quickStats.winRate} suffix="%" /></p>
             </CardContent>
           </Card>
 
           {/* Avg Score */}
           <Card className="relative overflow-hidden border-secondary/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gradient-to-br from-secondary/10 via-secondary/5 to-transparent" />
+            <div className="absolute inset-0 bg-secondary/10" />
             <CardContent className="pt-4 pb-3 relative">
               <TrendingUp className="absolute top-3 right-3 w-4 h-4 text-secondary/30" />
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Avg Score</p>
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Avg Score</p>
               <p className="font-display font-bold text-3xl mt-0.5 text-secondary"><CountUp to={quickStats.avgScore} /></p>
             </CardContent>
           </Card>
 
           {/* Goals / Game */}
-          <Card className="relative overflow-hidden border-rl-green/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gradient-to-br from-rl-green/10 via-rl-green/5 to-transparent" />
+          <Card className="relative overflow-hidden border-win/10 animate-fade-in-up">
+            <div className="absolute inset-0 bg-win/10" />
             <CardContent className="pt-4 pb-3 relative">
-              <Zap className="absolute top-3 right-3 w-4 h-4 text-rl-green/30" />
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Goals / Game</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-rl-green"><CountUp to={quickStats.goalsPerGame} decimals={2} /></p>
+              <Zap className="absolute top-3 right-3 w-4 h-4 text-win/30" />
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Goals / Game</p>
+              <p className="font-display font-bold text-3xl mt-0.5 text-win"><CountUp to={quickStats.goalsPerGame} decimals={2} /></p>
             </CardContent>
           </Card>
 
           {/* MVP Rate */}
-          <Card className="relative overflow-hidden border-rl-purple/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gradient-to-br from-rl-purple/10 via-rl-purple/5 to-transparent" />
+          <Card className="relative overflow-hidden border-gold/10 animate-fade-in-up">
+            <div className="absolute inset-0 bg-gold/10" />
             <CardContent className="pt-4 pb-3 relative">
-              <Trophy className="absolute top-3 right-3 w-4 h-4 text-rl-purple/30" />
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">MVP Rate</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-rl-purple"><CountUp to={quickStats.mvpRate} suffix="%" /></p>
+              <Trophy className="absolute top-3 right-3 w-4 h-4 text-gold/30" />
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">MVP Rate</p>
+              <p className="font-display font-bold text-3xl mt-0.5 text-gold"><CountUp to={quickStats.mvpRate} suffix="%" /></p>
             </CardContent>
           </Card>
 
           {/* Current Streak */}
           <Card className={cn(
             "relative overflow-hidden animate-fade-in-up",
-            quickStats.currentStreakType === "win" ? "border-rl-green/10" : "border-rl-red/10"
+            quickStats.currentStreakType === "win" ? "border-win/10" : "border-loss/10"
           )}>
             <div className={cn(
               "absolute inset-0 bg-gradient-to-br to-transparent",
-              quickStats.currentStreakType === "win" ? "from-rl-green/10 via-rl-green/5" : "from-rl-red/10 via-rl-red/5"
+              quickStats.currentStreakType === "win" ? "from-win/10 via-win/5" : "from-loss/10 via-loss/5"
             )} />
             <CardContent className="pt-4 pb-3 relative">
               <Zap className={cn(
                 "absolute top-3 right-3 w-4 h-4",
-                quickStats.currentStreakType === "win" ? "text-rl-green/30" : "text-rl-red/30"
+                quickStats.currentStreakType === "win" ? "text-win/30" : "text-loss/30"
               )} />
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Streak</p>
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Streak</p>
               <p className={cn(
                 "font-display font-bold text-3xl mt-0.5",
-                quickStats.currentStreakType === "win" ? "text-rl-green" : quickStats.currentStreakType === "loss" ? "text-rl-red" : "text-foreground"
+                quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "text-foreground"
               )}>
                 {quickStats.currentStreakCount > 0
                   ? `${quickStats.currentStreakCount}${quickStats.currentStreakType === "win" ? "W" : "L"}`
@@ -684,14 +684,14 @@ const Dashboard = () => {
           </Card>
 
           {/* Avg Contribution */}
-          <Card className="relative overflow-hidden border-rl-purple/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gradient-to-br from-rl-purple/10 via-rl-purple/5 to-transparent" />
+          <Card className="relative overflow-hidden border-gold/10 animate-fade-in-up">
+            <div className="absolute inset-0 bg-gold/10" />
             <CardContent className="pt-4 pb-3 relative">
               <button onClick={() => setShowContribInfo(true)} className="absolute top-3 right-3 text-muted-foreground/40 hover:text-muted-foreground transition-colors">
                 <Info className="w-4 h-4" />
               </button>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Avg Contrib</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-rl-purple">
+              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Avg Contrib</p>
+              <p className="font-display font-bold text-3xl mt-0.5 text-gold">
                 {quickStats.avgContributionScore !== null ? <CountUp to={Math.round(quickStats.avgContributionScore)} /> : "—"}
               </p>
             </CardContent>
@@ -704,15 +704,15 @@ const Dashboard = () => {
         {recentStreak.length > 0 && (
           <Card>
             <CardContent className="pt-3 pb-3 flex items-center gap-2">
-              <span className="text-[10px] text-muted-foreground uppercase tracking-wider mr-1">Form</span>
+              <span className="text-2xs text-muted-foreground uppercase tracking-wider mr-1">Form</span>
               {recentStreak.map((r, i) => (
                 <span
                   key={i}
                   className={cn(
                     "w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold font-display transition-all",
                     r === "W"
-                      ? "bg-rl-green/20 text-rl-green border border-rl-green/30 shadow-[0_0_10px_hsl(var(--rl-green)/0.2)]"
-                      : "bg-rl-red/20 text-rl-red border border-rl-red/30 shadow-[0_0_10px_hsl(var(--rl-red)/0.2)]"
+                      ? "bg-win/20 text-win border border-win/30"
+                      : "bg-loss/20 text-loss border border-loss/30"
                   )}
                 >
                   {r}
@@ -747,7 +747,7 @@ const Dashboard = () => {
           </div>
 
           {games.length === 0 ? (
-            <Card className="border-border/50 bg-card/80 border-dashed">
+            <Card className="border-border/50 bg-card border-dashed">
               <CardContent className="py-12 text-center space-y-6">
                 <p className="text-muted-foreground">No games logged yet</p>
                 <Link to="/log-game">
@@ -792,14 +792,14 @@ const Dashboard = () => {
                 return (
                   <Card key={game.id} id={`game-${game.id}`} className={cn(
                     "overflow-hidden transition-all duration-200",
-                    isWin ? "border-rl-green/20" : "border-rl-red/20"
+                    isWin ? "border-win/20" : "border-loss/20"
                   )}>
                     {/* Colored top stripe */}
                     <div className={cn(
                       "h-0.5 w-full",
                       isWin
-                        ? "bg-gradient-to-r from-rl-green/80 via-rl-green/40 to-transparent"
-                        : "bg-gradient-to-r from-rl-red/80 via-rl-red/40 to-transparent"
+                        ? "bg-win"
+                        : "bg-loss"
                     )} />
                     {/* Main row */}
                     <CardContent className="py-3 px-4">
@@ -808,8 +808,8 @@ const Dashboard = () => {
                           <span className={cn(
                             "w-1.5 h-8 rounded-full flex-shrink-0 mt-0.5",
                             isWin
-                              ? "bg-rl-green shadow-[0_0_8px_hsl(var(--rl-green)/0.6)]"
-                              : "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]"
+                              ? "bg-win"
+                              : "bg-loss"
                           )} />
                           <div className="min-w-0 flex-1">
                             {/* Row 1: WIN/LOSS, score, mode, Div change — the most essential
@@ -818,23 +818,23 @@ const Dashboard = () => {
                             <div className="flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden">
                               <span className={cn(
                                 "font-display font-bold text-sm flex-shrink-0",
-                                isWin ? "text-rl-green" : "text-rl-red"
+                                isWin ? "text-win" : "text-loss"
                               )}>{isWin ? "WIN" : "LOSS"}</span>
                               {hasScore && (
                                 <span className="font-display font-bold text-sm flex-shrink-0">
-                                  <span className={isWin ? "text-rl-green" : "text-rl-red"}>{teamGoals}</span>
+                                  <span className={isWin ? "text-win" : "text-loss"}>{teamGoals}</span>
                                   <span className="text-muted-foreground mx-0.5">–</span>
                                   <span className="text-muted-foreground">{oppGoals}</span>
                                 </span>
                               )}
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 flex-shrink-0">{gameModeLabels[game.game_mode] ?? game.game_mode}</Badge>
+                              <Badge variant="outline" className="text-2xs px-1.5 py-0 flex-shrink-0">{gameModeLabels[game.game_mode] ?? game.game_mode}</Badge>
                               {game.division_change && game.division_change !== "none" && (
                                 <Badge
                                   variant="outline"
-                                  className={`text-[10px] px-1.5 py-0 flex-shrink-0 ${
+                                  className={`text-2xs px-1.5 py-0 flex-shrink-0 ${
                                     game.division_change === "up"
-                                      ? "border-rl-green/50 text-rl-green"
-                                      : "border-rl-red/50 text-rl-red"
+                                      ? "border-win/50 text-win"
+                                      : "border-loss/50 text-loss"
                                   }`}
                                 >
                                   Div {game.division_change === "up" ? "↑" : "↓"}
@@ -848,7 +848,7 @@ const Dashboard = () => {
                                 const serious = isSeriousCategory(cat);
                                 return (
                                   <span className={cn(
-                                    "text-[10px] truncate",
+                                    "text-2xs truncate",
                                     serious ? "text-foreground/70 font-semibold" : "text-muted-foreground"
                                   )}>
                                     {GAME_CATEGORY_SHORT_LABELS[cat]}
@@ -858,7 +858,7 @@ const Dashboard = () => {
                               {userRow?.is_mvp && (
                                 <>
                                   <span className="text-border/60">·</span>
-                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-400/15 text-yellow-400">MVP</span>
+                                  <span className="text-2xs font-bold px-1.5 py-0.5 rounded-full bg-gold/15 text-gold">MVP</span>
                                 </>
                               )}
                               {hasFriendOnTeam && (
@@ -898,7 +898,7 @@ const Dashboard = () => {
                         <span className="shrink-0">{relativeDate(game.played_at)}</span>
                         {userRow && userCarry > 0 && (
                           <div className="ml-auto flex items-center gap-1.5">
-                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-semibold">Contribution</span>
+                            <span className="text-2xs uppercase tracking-wider text-muted-foreground font-semibold">Contribution</span>
                             <button onClick={(e) => { e.stopPropagation(); setShowContribInfo(true); }} className="text-muted-foreground hover:text-foreground transition-colors">
                               <Info className="w-2.5 h-2.5" />
                             </button>
@@ -930,8 +930,8 @@ const Dashboard = () => {
                             return (
                               <div className="mb-3 space-y-2">
                                 <div className={cn(
-                                  "px-3 py-1.5 rounded-md border text-[11px] inline-flex items-center gap-1.5",
-                                  cat === "tournament"         && "bg-yellow-400/8 border-yellow-400/25 text-yellow-300",
+                                  "px-3 py-1.5 rounded-md border text-2xs inline-flex items-center gap-1.5",
+                                  cat === "tournament"         && "bg-gold/8 border-gold/25 text-gold",
                                   cat === "special_tournament" && "bg-muted/40 border-border/40 text-muted-foreground",
                                   cat === "extra_mode"         && "bg-muted/40 border-border/40 text-muted-foreground",
                                 )}>
@@ -946,8 +946,8 @@ const Dashboard = () => {
                                     className={cn(
                                       "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors",
                                       cat === "tournament"
-                                        ? "bg-yellow-400/8 border-yellow-400/30 text-yellow-300 hover:bg-yellow-400/15 hover:border-yellow-400/50"
-                                        : "bg-card/60 border-border/50 text-foreground hover:bg-card/90 hover:border-border"
+                                        ? "bg-gold/8 border-gold/30 text-gold hover:bg-gold/15 hover:border-gold/50"
+                                        : "bg-card border-border/50 text-foreground hover:bg-card hover:border-border"
                                     )}
                                   >
                                     <span className="text-xs font-semibold">View full tournament stats</span>
@@ -960,19 +960,19 @@ const Dashboard = () => {
 
                           {/* Scoreboard column headers */}
                           <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-                            <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Goals</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Assists</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Saves</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Shots</span>
+                            <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Goals</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Assists</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Saves</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Shots</span>
                           </div>
                           {teamOrder.map((teamColor) => {
                             const teamRows = sortedPlayers.filter((p) => (p.team ?? "blue") === teamColor);
                             if (teamRows.length === 0) return null;
                             return (
                               <div key={teamColor} className="mb-1">
-                                <p className={`text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2 ${teamColor === "blue" ? "text-blue-400" : "text-orange-400"}`}>
+                                <p className={`text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2 ${teamColor === "blue" ? "text-team-blue" : "text-team-orange"}`}>
                                   {teamColor}
                                 </p>
                                 {teamRows.map((p) => {
@@ -1009,7 +1009,7 @@ const Dashboard = () => {
                                                 </span>
                                               )}
                                               {p.is_mvp && (
-                                                <span className="text-[9px] text-yellow-400 font-bold leading-snug flex-shrink-0">MVP</span>
+                                                <span className="text-2xs text-gold font-bold leading-snug flex-shrink-0">MVP</span>
                                               )}
                                             </div>
                                             {p.contribution_score != null && p.contribution_score > 0 && (
@@ -1062,7 +1062,7 @@ const Dashboard = () => {
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => handleAllStatsSave(game)}
-                                className="flex items-center gap-1 text-xs font-medium text-rl-green hover:text-rl-green/80 transition-colors"
+                                className="flex items-center gap-1 text-xs font-medium text-win hover:text-win/80 transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" /> Save All
                               </button>
@@ -1101,7 +1101,7 @@ const Dashboard = () => {
                                   <span className="text-xs text-muted-foreground">Delete this game?</span>
                                   <button
                                     onClick={() => handleDeleteGame(game.id)}
-                                    className="text-xs font-medium text-rl-red hover:text-rl-red/80 transition-colors"
+                                    className="text-xs font-medium text-loss hover:text-loss/80 transition-colors"
                                   >
                                     Yes, delete
                                   </button>
@@ -1115,7 +1115,7 @@ const Dashboard = () => {
                               ) : (
                                 <button
                                   onClick={() => setConfirmDeleteId(game.id)}
-                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-rl-red transition-colors"
+                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-loss transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   Delete game
@@ -1128,7 +1128,7 @@ const Dashboard = () => {
                                   <span className="text-xs text-muted-foreground">Remove from your profile?</span>
                                   <button
                                     onClick={() => handleRemoveFromProfile(game.id)}
-                                    className="text-xs font-medium text-rl-red hover:text-rl-red/80 transition-colors"
+                                    className="text-xs font-medium text-loss hover:text-loss/80 transition-colors"
                                   >
                                     Yes, remove
                                   </button>
@@ -1142,7 +1142,7 @@ const Dashboard = () => {
                               ) : (
                                 <button
                                   onClick={() => setConfirmRemoveId(game.id)}
-                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-rl-red transition-colors"
+                                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-loss transition-colors"
                                   title="Removes the game from your profile only — other players keep it."
                                 >
                                   <XIcon className="w-3.5 h-3.5" />

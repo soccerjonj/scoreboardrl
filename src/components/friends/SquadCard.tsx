@@ -257,7 +257,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
       expanded && "ring-1 ring-primary/20"
     )}>
       {/* Top stripe */}
-      <div className="h-0.5 w-full bg-gradient-to-r from-primary/60 via-primary/20 to-transparent" />
+      <div className="h-0.5 w-full bg-primary" />
 
       <button
         onClick={handleToggle}
@@ -266,12 +266,12 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
         <CardContent className="py-3 px-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <span className="w-1.5 h-8 rounded-full flex-shrink-0 mt-0.5 bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.6)]" />
+              <span className="w-1.5 h-8 rounded-full flex-shrink-0 mt-0.5 bg-primary" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
                   <Users2 className="w-3.5 h-3.5 text-primary shrink-0" />
                   <span className="font-display font-bold text-sm">{squad.name}</span>
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground border-border/50">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-muted-foreground border-border/50">
                     You + {squad.members.length}
                   </Badge>
                 </div>
@@ -280,8 +280,8 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                   <span className="ml-auto text-xs text-muted-foreground shrink-0 font-mono">
                     {totalGames > 0 ? (
                       <>
-                        <span className="text-rl-green font-bold">{wins}W</span>{" "}
-                        <span className="text-rl-red font-bold">{totalGames - wins}L</span>{" "}
+                        <span className="text-win font-bold">{wins}W</span>{" "}
+                        <span className="text-loss font-bold">{totalGames - wins}L</span>{" "}
                         · {winRate}% WR
                       </>
                     ) : detailLoaded ? (
@@ -317,7 +317,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                 <span className="text-xs text-muted-foreground">Delete this squad?</span>
                 <button
                   onClick={() => { onDelete(); setConfirmDelete(false); }}
-                  className="text-xs font-bold text-rl-red hover:text-rl-red/80 transition-colors px-1"
+                  className="text-xs font-bold text-loss hover:text-loss/80 transition-colors px-1"
                 >Yes</button>
                 <button
                   onClick={() => setConfirmDelete(false)}
@@ -327,7 +327,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
             ) : (
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-rl-red transition-colors"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-loss transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete
               </button>
@@ -341,7 +341,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
               <p className="text-xs text-muted-foreground">
                 No games yet where all squad members played on the same team.
               </p>
-              <p className="text-[10px] text-muted-foreground/60 mt-1">
+              <p className="text-2xs text-muted-foreground/60 mt-1">
                 Log a game with this lineup to start tracking chemistry.
               </p>
             </div>
@@ -349,28 +349,28 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
 
           {/* ── Hero Squad Recap ───────────────────────────────────────────── */}
           {games.length > 0 && (
-            <div className="relative overflow-hidden rounded-2xl border-2 border-primary/40 bg-gradient-to-br from-primary/15 via-primary/8 to-transparent p-5">
+            <div className="relative overflow-hidden rounded-2xl border-2 border-primary/40 bg-primary/10 p-5">
               {/* Decorative shield watermark */}
               <Users2 className="absolute -right-3 -top-3 w-24 h-24 opacity-[0.06] text-primary" />
 
               <div className="relative flex items-end justify-between gap-3 mb-4 flex-wrap">
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.2em] font-bold mb-1 text-primary">
+                  <p className="text-2xs uppercase tracking-[0.2em] font-bold mb-1 text-primary">
                     Squad Recap
                   </p>
                   <p className="font-display text-3xl font-bold leading-none">
-                    <span className="text-rl-green">{wins}</span>
+                    <span className="text-win">{wins}</span>
                     <span className="text-muted-foreground/60 mx-1.5">–</span>
-                    <span className="text-rl-red">{totalGames - wins}</span>
+                    <span className="text-loss">{totalGames - wins}</span>
                   </p>
                   {/* Team goal differential — meaningful at the squad level */}
                   <p className="mt-2 text-xs font-mono text-muted-foreground tabular-nums">
-                    <span className="text-rl-green font-bold">{goalsFor}</span> scored ·{" "}
-                    <span className="text-rl-red font-bold">{goalsAgainst}</span> allowed{" "}
+                    <span className="text-win font-bold">{goalsFor}</span> scored ·{" "}
+                    <span className="text-loss font-bold">{goalsAgainst}</span> allowed{" "}
                     <span className={cn(
                       "ml-1 font-bold",
-                      goalsFor > goalsAgainst ? "text-rl-green"
-                        : goalsFor < goalsAgainst ? "text-rl-red"
+                      goalsFor > goalsAgainst ? "text-win"
+                        : goalsFor < goalsAgainst ? "text-loss"
                         : "text-muted-foreground"
                     )}>
                       ({goalsFor >= goalsAgainst ? "+" : ""}{goalsFor - goalsAgainst})
@@ -385,8 +385,8 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                       className={cn(
                         "w-2.5 h-2.5 rounded-full",
                         res === "win"
-                          ? "bg-rl-green shadow-[0_0_6px_hsl(var(--rl-green)/0.5)]"
-                          : "bg-rl-red shadow-[0_0_6px_hsl(var(--rl-red)/0.5)]"
+                          ? "bg-win"
+                          : "bg-loss"
                       )}
                       title={res === "win" ? "Win" : "Loss"}
                     />
@@ -396,15 +396,15 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
 
               <div className="relative grid grid-cols-5 divide-x divide-foreground/[0.06]">
                 {[
-                  { label: "Goals",   value: teamTotals.goals,   color: "text-rl-orange" },
-                  { label: "Assists", value: teamTotals.assists, color: "text-rl-blue" },
-                  { label: "Saves",   value: teamTotals.saves,   color: "text-cyan-400" },
+                  { label: "Goals",   value: teamTotals.goals,   color: "text-foreground" },
+                  { label: "Assists", value: teamTotals.assists, color: "text-foreground" },
+                  { label: "Saves",   value: teamTotals.saves,   color: "text-foreground" },
                   { label: "Shots",   value: teamTotals.shots,   color: "text-muted-foreground/80" },
-                  { label: "MVPs",    value: teamTotals.mvps,    color: "text-yellow-400" },
+                  { label: "MVPs",    value: teamTotals.mvps,    color: "text-gold" },
                 ].map(({ label, value, color }) => (
                   <div key={label} className="flex flex-col items-center justify-center px-1">
                     <span className={cn("font-display font-bold text-2xl leading-none tabular-nums", color)}>{value}</span>
-                    <span className="text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
+                    <span className="text-2xs uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
                   </div>
                 ))}
               </div>
@@ -436,24 +436,24 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                             {p.displayName || <span className="italic text-muted-foreground">Unknown</span>}
                           </span>
                           {p.isViewer && (
-                            <span className="text-[9px] uppercase tracking-wider text-primary/70 font-bold shrink-0">You</span>
+                            <span className="text-2xs uppercase tracking-wider text-primary/70 font-bold shrink-0">You</span>
                           )}
                         </div>
-                        <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
+                        <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
                           {p.gamesCount}{p.gamesCount === 1 ? " game" : " games"}
                         </span>
                       </div>
                       <div className="flex items-center gap-3 font-mono text-xs flex-wrap pl-3">
-                        <span className="text-rl-orange tabular-nums">{p.goals}G</span>
-                        <span className="text-rl-blue tabular-nums">{p.assists}A</span>
-                        <span className="text-cyan-400 tabular-nums">{p.saves}SV</span>
+                        <span className="text-foreground tabular-nums">{p.goals}G</span>
+                        <span className="text-foreground tabular-nums">{p.assists}A</span>
+                        <span className="text-foreground tabular-nums">{p.saves}SV</span>
                         <span className="text-muted-foreground tabular-nums">{p.shots}SH</span>
                         {p.mvps > 0 && (
-                          <span className="text-yellow-400 font-bold tabular-nums">{p.mvps} MVP</span>
+                          <span className="text-gold font-bold tabular-nums">{p.mvps} MVP</span>
                         )}
                         {avgContrib !== null && teamSize > 1 && (
                           <div className="ml-auto flex items-center gap-1.5 min-w-0">
-                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
+                            <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
                             <div className="w-16 shrink-0">
                               <CarryMeter score={avgContrib} teamSize={teamSize} size="sm" />
                             </div>
@@ -471,13 +471,13 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
           {games.length > 0 && roster.length > 1 && (
             <Link
               to={`/squad/${squad.id}/compare`}
-              className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-primary/30 bg-gradient-to-r from-primary/10 to-primary/5 hover:from-primary/15 hover:to-primary/8 transition-colors"
+              className="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl border border-primary/30 bg-primary/10 hover:bg-primary/15 transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <BarChart3 className="w-4 h-4 text-primary shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-display font-bold text-primary">Compare members in detail</p>
-                  <p className="text-[11px] text-muted-foreground/80">
+                  <p className="text-2xs text-muted-foreground/80">
                     Per-game averages, contribution, accuracy and more
                   </p>
                 </div>
@@ -490,7 +490,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
           {tournaments.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 px-0.5 flex items-center gap-1.5">
-                <Trophy className="w-3.5 h-3.5 text-yellow-400" />
+                <Trophy className="w-3.5 h-3.5 text-gold" />
                 Tournaments Together
               </p>
               <RecentTournaments
@@ -536,14 +536,14 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                       key={g.id}
                       className={cn(
                         "rounded-lg border overflow-hidden",
-                        isWin ? "border-rl-green/20" : "border-rl-red/20"
+                        isWin ? "border-win/20" : "border-loss/20"
                       )}
                     >
                       <div className={cn(
                         "h-0.5 w-full",
                         isWin
-                          ? "bg-gradient-to-r from-rl-green/80 via-rl-green/40 to-transparent"
-                          : "bg-gradient-to-r from-rl-red/80 via-rl-red/40 to-transparent"
+                          ? "bg-win"
+                          : "bg-loss"
                       )} />
                       <button
                         onClick={() => setExpandedGameId(isGameExpanded ? null : g.id)}
@@ -554,18 +554,18 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                             <span className={cn(
                               "w-1.5 h-7 rounded-full flex-shrink-0 mt-0.5",
                               isWin
-                                ? "bg-rl-green shadow-[0_0_8px_hsl(var(--rl-green)/0.6)]"
-                                : "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]"
+                                ? "bg-win"
+                                : "bg-loss"
                             )} />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden mb-0.5">
                                 <span className={cn(
                                   "font-display font-bold text-xs flex-shrink-0",
-                                  isWin ? "text-rl-green" : "text-rl-red"
+                                  isWin ? "text-win" : "text-loss"
                                 )}>{isWin ? "WIN" : "LOSS"}</span>
-                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 flex-shrink-0">{g.game_mode}</Badge>
+                                <Badge variant="outline" className="text-2xs px-1.5 py-0 flex-shrink-0">{g.game_mode}</Badge>
                                 <span className={cn(
-                                  "text-[10px] truncate",
+                                  "text-2xs truncate",
                                   serious ? "text-foreground/70 font-semibold" : "text-muted-foreground"
                                 )}>
                                   {GAME_CATEGORY_SHORT_LABELS[cat]}
@@ -575,7 +575,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                                 {teamGoals !== null && oppGoals !== null && (
                                   <>
                                     <span className="font-display font-bold text-sm leading-none">
-                                      <span className={isWin ? "text-rl-green" : "text-rl-red"}>{teamGoals}</span>
+                                      <span className={isWin ? "text-win" : "text-loss"}>{teamGoals}</span>
                                       <span className="text-muted-foreground mx-0.5">–</span>
                                       <span className="text-muted-foreground">{oppGoals}</span>
                                     </span>
@@ -597,12 +597,12 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                         <div className="border-t border-border/20 px-2 pb-2 pt-2 bg-background/40">
                           {/* Column headers */}
                           <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-                            <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">SV</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">SH</span>
+                            <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">SV</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">SH</span>
                           </div>
                           {[
                             { label: isWin ? "Squad · WIN" : "Squad · LOSS", players: myTeamPlayers, isMyTeam: true },
@@ -610,7 +610,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                           ].map((group, gi) => (
                             <div key={gi} className="mb-1">
                               <p className={cn(
-                                "text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
+                                "text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2",
                                 group.isMyTeam ? "text-primary/80" : "text-muted-foreground"
                               )}>
                                 {group.label}
@@ -633,7 +633,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
                                         {p.player_name || "—"}
                                       </span>
                                       {p.is_mvp && (
-                                        <span className="shrink-0 text-[9px] text-yellow-400 font-bold leading-snug">MVP</span>
+                                        <span className="shrink-0 text-2xs text-gold font-bold leading-snug">MVP</span>
                                       )}
                                     </div>
                                     <span className={cn("font-mono font-bold text-right leading-snug", isMember ? "text-foreground" : "text-foreground/80")}>{p.score}</span>
@@ -663,7 +663,7 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
               {visibleGames > 5 && games.length > 5 && (
                 <button
                   onClick={() => setVisibleGames(5)}
-                  className="w-full py-1 text-[10px] text-muted-foreground/60 hover:text-foreground transition-colors text-center"
+                  className="w-full py-1 text-2xs text-muted-foreground/60 hover:text-foreground transition-colors text-center"
                 >
                   Show less
                 </button>

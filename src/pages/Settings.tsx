@@ -62,13 +62,13 @@ const Settings = () => {
             <p className="text-sm text-muted-foreground">Control app behavior and account-level preferences.</p>
           </div>
 
-          <Card className="border-border/50 bg-card/80">
+          <Card className="border-border/50 bg-card">
             <CardContent className="pt-4 pb-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-semibold capitalize flex items-center gap-2">
                     {quota.tier === "lifetime" ? (
-                      <span className="text-yellow-400">Lifetime</span>
+                      <span className="text-gold">Lifetime</span>
                     ) : quota.tier === "pro" ? (
                       <span className="text-primary">Pro</span>
                     ) : (
@@ -131,12 +131,12 @@ const Settings = () => {
           </Card>
 
           {(quota.tier === "pro" || quota.tier === "lifetime") && (
-            <Card className="border-border/50 bg-card/80">
+            <Card className="border-border/50 bg-card">
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <Monitor className="w-4 h-4 text-primary" />
                   <p className="text-sm font-semibold">PC Companion</p>
-                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">Pro</span>
+                  <span className="ml-auto text-2xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">Pro</span>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Auto-log games directly from Rocket League on PC. Install the extension, sign in, and matches save automatically.
@@ -146,7 +146,7 @@ const Settings = () => {
                   <ol className="space-y-1 list-decimal list-inside">
                     <li>Install the Chrome extension.</li>
                     <li>Sign in with your ScoreboardRL credentials in the extension popup.</li>
-                    <li>Set <code className="bg-muted px-1 py-0.5 rounded text-[11px]">PacketSendRate=60</code> in <code className="bg-muted px-1 py-0.5 rounded text-[11px]">DefaultStatsAPI.ini</code>.</li>
+                    <li>Set <code className="bg-muted px-1 py-0.5 rounded text-2xs">PacketSendRate=60</code> in <code className="bg-muted px-1 py-0.5 rounded text-2xs">DefaultStatsAPI.ini</code>.</li>
                     <li>Restart Rocket League.</li>
                   </ol>
                 </div>

@@ -105,7 +105,7 @@ const Notifications = () => {
         </div>
 
         {notifications.length === 0 ? (
-          <Card className="border-border/50 bg-card/80 border-dashed">
+          <Card className="border-border/50 bg-card border-dashed">
             <CardContent className="py-12 text-center space-y-2">
               <Bell className="w-8 h-8 text-muted-foreground/40 mx-auto" />
               <p className="text-muted-foreground">No notifications yet</p>
@@ -139,7 +139,7 @@ const Notifications = () => {
                   }}
                   className={`flex items-start gap-3 p-4 rounded-xl border transition-colors cursor-pointer ${
                     n.read
-                      ? "border-border/40 bg-card/60"
+                      ? "border-border/40 bg-card"
                       : "border-primary/20 bg-primary/5 hover:bg-primary/8"
                   }`}
                 >
@@ -153,10 +153,10 @@ const Notifications = () => {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                      <Badge variant="outline" className="text-2xs px-1.5 py-0">
                         {typeLabels[n.type] ?? n.type}
                       </Badge>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-2xs text-muted-foreground">
                         {format(new Date(n.created_at), "MMM d, h:mm a")}
                       </span>
                     </div>
@@ -177,7 +177,7 @@ const Notifications = () => {
                         <button
                           disabled={isBusy}
                           onClick={() => handleRejectGameLink(n)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-rl-red hover:bg-rl-red/10 transition-colors disabled:opacity-50"
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-loss hover:bg-loss/10 transition-colors disabled:opacity-50"
                         >
                           {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
                           Reject

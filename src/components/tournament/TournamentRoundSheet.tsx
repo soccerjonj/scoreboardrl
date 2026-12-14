@@ -45,7 +45,7 @@ export default function TournamentRoundSheet({
       <SheetContent side="bottom" className="rounded-t-2xl pb-10">
         <SheetHeader className="mb-4">
           <SheetTitle className="flex items-center gap-2">
-            {isChampion && <Trophy className="w-5 h-5 text-yellow-400" />}
+            {isChampion && <Trophy className="w-5 h-5 text-gold" />}
             {isChampion ? "Tournament Champion!" : "Round Result"}
           </SheetTitle>
         </SheetHeader>
@@ -53,25 +53,25 @@ export default function TournamentRoundSheet({
         {/* Result banner */}
         <div className={cn(
           "rounded-xl px-4 py-3 mb-5 flex items-center gap-3",
-          isChampion && "bg-yellow-400/10 border border-yellow-400/30",
-          isEliminated && "bg-rl-red/10 border border-rl-red/20",
-          isAdvanced && "bg-rl-green/10 border border-rl-green/20",
+          isChampion && "bg-gold/10 border border-gold/30",
+          isEliminated && "bg-loss/10 border border-loss/20",
+          isAdvanced && "bg-win/10 border border-win/20",
           isBo3Continue && "bg-primary/10 border border-primary/20",
         )}>
           {isChampion && (
             <>
-              <Trophy className="w-5 h-5 text-yellow-400 shrink-0" />
+              <Trophy className="w-5 h-5 text-gold shrink-0" />
               <div>
-                <p className="font-display font-bold text-yellow-400">Champion!</p>
+                <p className="font-display font-bold text-gold">Champion!</p>
                 <p className="text-xs text-muted-foreground">You won the tournament</p>
               </div>
             </>
           )}
           {isEliminated && (
             <>
-              <X className="w-5 h-5 text-rl-red shrink-0" />
+              <X className="w-5 h-5 text-loss shrink-0" />
               <div>
-                <p className="font-display font-bold text-rl-red">Eliminated</p>
+                <p className="font-display font-bold text-loss">Eliminated</p>
                 <p className="text-xs text-muted-foreground">
                   In {ROUND_LABELS[linkResult.round]}
                 </p>
@@ -80,9 +80,9 @@ export default function TournamentRoundSheet({
           )}
           {isAdvanced && (
             <>
-              <Check className="w-5 h-5 text-rl-green shrink-0" />
+              <Check className="w-5 h-5 text-win shrink-0" />
               <div>
-                <p className="font-display font-bold text-rl-green">WIN — Advancing!</p>
+                <p className="font-display font-bold text-win">WIN — Advancing!</p>
                 <p className="text-xs text-muted-foreground">
                   Next up: {ROUND_LABELS[linkResult.nextRound]}
                 </p>

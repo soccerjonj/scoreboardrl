@@ -40,7 +40,7 @@ function StatCell({ label, value, color }: StatCellProps) {
       <span className={cn("font-display font-bold text-xl leading-none tabular-nums", color ?? "text-foreground")}>
         {value}
       </span>
-      <span className="text-[10px] text-muted-foreground leading-none">{label}</span>
+      <span className="text-2xs text-muted-foreground leading-none">{label}</span>
     </div>
   );
 }
@@ -59,14 +59,13 @@ export default function StatsShowcase({ statsByMode, leaderboardStanding }: Prop
   const isTopTen = leaderboardStanding && leaderboardStanding.rank <= 10;
 
   return (
-    <Card className="border-border/50 bg-card/80">
+    <Card className="border-border/50 bg-card">
       <CardContent className="pt-4 pb-3 space-y-4">
 
         {/* Leaderboard callout */}
         {leaderboardStanding && (
           isTopTen ? (
-            <div className="relative overflow-hidden rounded-xl px-4 py-3 bg-gradient-to-r from-primary/20 via-rl-purple/15 to-transparent border border-primary/30 flex items-center gap-3">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_left,hsl(var(--primary)/0.15),transparent_60%)]" />
+            <div className="relative overflow-hidden rounded-xl px-4 py-3 bg-primary/10 border border-primary/30 flex items-center gap-3">
               <Crown className="w-5 h-5 text-primary shrink-0 relative z-10" />
               <div className="relative z-10">
                 <p className="font-display font-bold text-base text-primary leading-tight">
@@ -96,7 +95,7 @@ export default function StatsShowcase({ statsByMode, leaderboardStanding }: Prop
                   key={mode}
                   onClick={() => setSelectedMode(mode)}
                   className={cn(
-                    "px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all duration-150",
+                    "px-2 py-0.5 rounded-md text-2xs font-semibold transition-all duration-150",
                     selectedMode === mode
                       ? "bg-primary/20 text-primary shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -111,21 +110,21 @@ export default function StatsShowcase({ statsByMode, leaderboardStanding }: Prop
 
         {/* W/L + form strip */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rl-green/10 border border-rl-green/20">
-            <span className="font-display font-bold text-sm text-rl-green">{stats.wins}W</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-win/10 border border-win/20">
+            <span className="font-display font-bold text-sm text-win">{stats.wins}W</span>
           </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rl-red/10 border border-rl-red/20">
-            <span className="font-display font-bold text-sm text-rl-red">{stats.losses}L</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-loss/10 border border-loss/20">
+            <span className="font-display font-bold text-sm text-loss">{stats.losses}L</span>
           </div>
           <span className="text-xs text-muted-foreground font-mono">{winRate}% WR</span>
           <div className="flex-1" />
           {stats.recentForm.length > 0 && (
             <div className="flex items-center gap-1">
               {stats.recentForm.map((result, i) => (
-                <div key={i} className={`w-5 h-5 rounded text-[9px] font-bold flex items-center justify-center ${
+                <div key={i} className={`w-5 h-5 rounded text-2xs font-bold flex items-center justify-center ${
                   result === "W"
-                    ? "bg-rl-green/20 text-rl-green border border-rl-green/30"
-                    : "bg-rl-red/20 text-rl-red border border-rl-red/30"
+                    ? "bg-win/20 text-win border border-win/30"
+                    : "bg-loss/20 text-loss border border-loss/30"
                 }`}>{result}</div>
               ))}
             </div>
@@ -134,14 +133,14 @@ export default function StatsShowcase({ statsByMode, leaderboardStanding }: Prop
 
         {/* 7-stat grid */}
         <div className="grid grid-cols-3 gap-x-4 gap-y-4 py-1">
-          <StatCell label="Goals / game"   value={stats.avgGoals.toFixed(1)}   color="text-rl-orange" />
-          <StatCell label="Assists / game" value={stats.avgAssists.toFixed(1)} color="text-rl-blue" />
-          <StatCell label="Saves / game"   value={stats.avgSaves.toFixed(1)}   color="text-cyan-400" />
+          <StatCell label="Goals / game"   value={stats.avgGoals.toFixed(1)}   color="text-foreground" />
+          <StatCell label="Assists / game" value={stats.avgAssists.toFixed(1)} color="text-foreground" />
+          <StatCell label="Saves / game"   value={stats.avgSaves.toFixed(1)}   color="text-foreground" />
           <StatCell label="Score / game"   value={Math.round(stats.avgScore).toString()} />
           <StatCell label="Shots / game"   value={stats.avgShots.toFixed(1)}   color="text-muted-foreground" />
-          <StatCell label="MVP Rate"        value={`${Math.round(stats.mvpRate)}%`} color="text-yellow-400" />
+          <StatCell label="MVP Rate"        value={`${Math.round(stats.mvpRate)}%`} color="text-gold" />
           {stats.avgContribution != null && (
-            <StatCell label="Avg Contribution" value={Math.round(stats.avgContribution).toString()} color="text-rl-purple" />
+            <StatCell label="Avg Contribution" value={Math.round(stats.avgContribution).toString()} color="text-gold" />
           )}
         </div>
       </CardContent>

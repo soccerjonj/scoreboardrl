@@ -50,15 +50,15 @@ const PlayerStatsEditor = ({ players, onChange, userRlName, showDamage = false }
   ) => (
     <div className={cn("rounded-xl border border-border/40 overflow-hidden", accent.bg)}>
       {/* Team header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/30 bg-card/60">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/30 bg-card">
         <div className="flex items-center gap-2">
           <div className={cn("w-1.5 h-4 rounded-sm", accent.stripe)} />
-          <span className={cn("text-[11px] font-semibold uppercase tracking-wider", accent.label)}>
+          <span className={cn("text-2xs font-semibold uppercase tracking-wider", accent.label)}>
             {teamLabel}
           </span>
         </div>
         {/* Column labels — aligned with the stat inputs in each row below */}
-        <div className="grid grid-cols-5 gap-1 text-[9px] uppercase tracking-wider text-muted-foreground/70 w-[180px] sm:w-[210px] text-center">
+        <div className="grid grid-cols-5 gap-1 text-2xs uppercase tracking-wider text-muted-foreground/70 w-[180px] sm:w-[210px] text-center">
           {STAT_COLS.slice(0, 4).map((c) => (
             <span key={c.key}>{c.label}</span>
           ))}
@@ -88,7 +88,7 @@ const PlayerStatsEditor = ({ players, onChange, userRlName, showDamage = false }
                 className={cn(
                   "shrink-0 p-1 rounded transition-colors",
                   player.is_mvp
-                    ? "text-yellow-400"
+                    ? "text-gold"
                     : "text-muted-foreground/40 hover:text-muted-foreground"
                 )}
                 title="MVP"
@@ -144,7 +144,7 @@ const PlayerStatsEditor = ({ players, onChange, userRlName, showDamage = false }
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] text-muted-foreground leading-snug">
+      <p className="text-2xs text-muted-foreground leading-snug">
         Review parsed stats before saving. Tap the star to flag MVP.
       </p>
       {blueTeam.length > 0 &&
@@ -155,9 +155,9 @@ const PlayerStatsEditor = ({ players, onChange, userRlName, showDamage = false }
         })}
       {orangeTeam.length > 0 &&
         renderTeam(orangeTeam, "Orange Team", {
-          stripe: "bg-rl-orange",
-          label: "text-rl-orange",
-          bg: "bg-rl-orange/[0.04]",
+          stripe: "bg-team-orange",
+          label: "text-team-orange",
+          bg: "bg-team-orange/[0.04]",
         })}
     </div>
   );

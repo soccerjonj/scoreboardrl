@@ -135,24 +135,24 @@ type StatRowDef = {
 };
 
 const STAT_ROWS: StatRowDef[] = [
-  { key: "winRate",                 label: "Win Rate",          formatter: formatPercent,               highlight: "higher", icon: Trophy,      color: "text-rl-green",   bg: "from-rl-green/15 to-transparent" },
-  { key: "pointsPerGame",           label: "Avg Score",         formatter: (v) => formatAverage(v, 1), highlight: "higher", icon: BarChart2,   color: "text-primary",    bg: "from-primary/15 to-transparent" },
-  { key: "goalsPerGame",            label: "Avg Goals",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Target,      color: "text-rl-orange",  bg: "from-rl-orange/15 to-transparent" },
-  { key: "assistsPerGame",          label: "Avg Assists",       formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: TrendingUp,  color: "text-secondary",  bg: "from-secondary/15 to-transparent" },
-  { key: "savesPerGame",            label: "Avg Saves",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Shield,      color: "text-rl-purple",  bg: "from-rl-purple/15 to-transparent" },
-  { key: "shotsPerGame",            label: "Avg Shots",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Crosshair,   color: "text-yellow-400", bg: "from-yellow-400/15 to-transparent" },
-  { key: "mvpRate",                 label: "MVP Rate",          formatter: formatPercent,               highlight: "higher", icon: Star,        color: "text-yellow-400", bg: "from-yellow-400/15 to-transparent" },
-  { key: "teamGoalsForPerGame",     label: "Team Goals For",    formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Zap,         color: "text-rl-green",   bg: "from-rl-green/15 to-transparent" },
-  { key: "teamGoalsAgainstPerGame", label: "Team Goals Against",formatter: (v) => formatAverage(v, 2), highlight: "lower",  icon: TrendingDown,color: "text-rl-red",     bg: "from-rl-red/15 to-transparent" },
-  { key: "avgContributionScore",    label: "Avg Contribution",  formatter: (v) => v === null ? "--" : Math.round(v).toString(), highlight: "higher", icon: Activity, color: "text-rl-purple", bg: "from-rl-purple/15 to-transparent" },
+  { key: "winRate",                 label: "Win Rate",          formatter: formatPercent,               highlight: "higher", icon: Trophy,      color: "text-win",   bg: "from-win/15 to-transparent" },
+  { key: "pointsPerGame",           label: "Avg Score",         formatter: (v) => formatAverage(v, 1), highlight: "higher", icon: BarChart2,   color: "text-foreground",    bg: "from-primary/15 to-transparent" },
+  { key: "goalsPerGame",            label: "Avg Goals",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Target,      color: "text-foreground",  bg: "from-team-orange/15 to-transparent" },
+  { key: "assistsPerGame",          label: "Avg Assists",       formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: TrendingUp,  color: "text-foreground",  bg: "from-secondary/15 to-transparent" },
+  { key: "savesPerGame",            label: "Avg Saves",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Shield,      color: "text-foreground",  bg: "from-gold/15 to-transparent" },
+  { key: "shotsPerGame",            label: "Avg Shots",         formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Crosshair,   color: "text-foreground", bg: "from-gold/15 to-transparent" },
+  { key: "mvpRate",                 label: "MVP Rate",          formatter: formatPercent,               highlight: "higher", icon: Star,        color: "text-gold", bg: "from-gold/15 to-transparent" },
+  { key: "teamGoalsForPerGame",     label: "Team Goals For",    formatter: (v) => formatAverage(v, 2), highlight: "higher", icon: Zap,         color: "text-foreground",   bg: "from-win/15 to-transparent" },
+  { key: "teamGoalsAgainstPerGame", label: "Team Goals Against",formatter: (v) => formatAverage(v, 2), highlight: "lower",  icon: TrendingDown,color: "text-loss",     bg: "from-loss/15 to-transparent" },
+  { key: "avgContributionScore",    label: "Avg Contribution",  formatter: (v) => v === null ? "--" : Math.round(v).toString(), highlight: "higher", icon: Activity, color: "text-foreground", bg: "from-gold/15 to-transparent" },
 ];
 
 // ─── Solo summary list ────────────────────────────────────────────────────────
 
 const STAT_GROUPS: Array<{ label: string; keys: Array<keyof SummaryStats>; accent: string }> = [
-  { label: "Attacking",   keys: ["goalsPerGame", "assistsPerGame", "shotsPerGame"],                           accent: "hsl(25, 95%, 60%)"  },
-  { label: "Defensive",   keys: ["savesPerGame", "teamGoalsForPerGame", "teamGoalsAgainstPerGame"],           accent: "hsl(270, 70%, 65%)" },
-  { label: "Performance", keys: ["pointsPerGame", "mvpRate", "avgContributionScore"],                        accent: "hsl(212, 95%, 58%)" },
+  { label: "Attacking",   keys: ["goalsPerGame", "assistsPerGame", "shotsPerGame"],                           accent: "hsl(var(--border))"  },
+  { label: "Defensive",   keys: ["savesPerGame", "teamGoalsForPerGame", "teamGoalsAgainstPerGame"],           accent: "hsl(var(--border))" },
+  { label: "Performance", keys: ["pointsPerGame", "mvpRate", "avgContributionScore"],                        accent: "hsl(var(--border))" },
 ];
 
 const SoloSummaryList = ({ summary }: { summary: SummaryStats }) => {
@@ -164,24 +164,24 @@ const SoloSummaryList = ({ summary }: { summary: SummaryStats }) => {
       {/* ── Record hero ── */}
       <Card className="overflow-hidden">
         <div className={cn("h-0.5 w-full", winRate >= 50
-          ? "bg-gradient-to-r from-rl-green/70 via-rl-green/30 to-transparent"
-          : "bg-gradient-to-r from-rl-red/70 via-rl-red/30 to-transparent"
+          ? "bg-win"
+          : "bg-loss"
         )} />
         <CardContent className="px-5 py-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-baseline gap-2">
-              <span className="font-display font-bold text-4xl text-rl-green">{wins}W</span>
+              <span className="font-display font-bold text-4xl text-win">{wins}W</span>
               <span className="text-muted-foreground/40 text-2xl">—</span>
-              <span className="font-display font-bold text-4xl text-rl-red">{losses}L</span>
+              <span className="font-display font-bold text-4xl text-loss">{losses}L</span>
             </div>
             <div className="text-right">
-              <p className={cn("font-display font-bold text-2xl", winRate >= 50 ? "text-rl-green" : "text-rl-red")}>{Math.round(winRate)}%</p>
-              <p className="text-[10px] text-muted-foreground">{summary.games} game{summary.games !== 1 ? "s" : ""}</p>
+              <p className={cn("font-display font-bold text-2xl", winRate >= 50 ? "text-win" : "text-loss")}>{Math.round(winRate)}%</p>
+              <p className="text-2xs text-muted-foreground">{summary.games} game{summary.games !== 1 ? "s" : ""}</p>
             </div>
           </div>
           <div className="h-1.5 rounded-full bg-muted/60 overflow-hidden">
             <div
-              className={cn("h-full rounded-full transition-all duration-700", winRate >= 50 ? "bg-rl-green" : "bg-rl-red")}
+              className={cn("h-full rounded-full transition-all duration-700", winRate >= 50 ? "bg-win" : "bg-loss")}
               style={{ width: `${winRate}%` }}
             />
           </div>
@@ -191,7 +191,7 @@ const SoloSummaryList = ({ summary }: { summary: SummaryStats }) => {
       {/* ── Stat groups ── */}
       {STAT_GROUPS.map((group) => (
         <div key={group.label} className="space-y-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60 px-0.5">{group.label}</p>
+          <p className="text-2xs font-bold uppercase tracking-widest text-muted-foreground/60 px-0.5">{group.label}</p>
           <Card className="overflow-hidden border-l-2" style={{ borderLeftColor: group.accent }}>
             <CardContent className="p-0 divide-y divide-border/20">
               {group.keys.map((key) => {
@@ -217,7 +217,7 @@ const SoloSummaryList = ({ summary }: { summary: SummaryStats }) => {
 // ─── Comparison table ─────────────────────────────────────────────────────────
 
 const AvatarCircle = ({ url, name, size = "md" }: { url: string | null; name: string; size?: "sm" | "md" }) => {
-  const dim = size === "sm" ? "w-7 h-7 text-[10px]" : "w-9 h-9 text-xs";
+  const dim = size === "sm" ? "w-7 h-7 text-2xs" : "w-9 h-9 text-xs";
   return (
     <div className={cn(dim, "rounded-full bg-muted overflow-hidden shrink-0 flex items-center justify-center border border-border/40")}>
       {url
@@ -251,7 +251,7 @@ const ComparisonTable = ({
               <AvatarCircle url={userAvatarUrl ?? null} name="You" />
               <span className="text-sm font-semibold text-primary">You</span>
             </div>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-2xs text-muted-foreground">
               {userSummary.games} game{userSummary.games !== 1 ? "s" : ""}
             </span>
             <div className="flex items-center gap-2">
@@ -264,14 +264,14 @@ const ComparisonTable = ({
           <div className="space-y-1">
             <div className="h-2 rounded-full overflow-hidden bg-muted/50 flex">
               <div
-                className="bg-rl-green rounded-l-full transition-all duration-500"
+                className="bg-win rounded-l-full transition-all duration-500"
                 style={{ width: `${winRate}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-              <span className="text-rl-green font-semibold">{wins}W</span>
+            <div className="flex items-center justify-between text-2xs text-muted-foreground">
+              <span className="text-win font-semibold">{wins}W</span>
               <span className="font-semibold text-foreground">{Math.round(winRate)}% win rate</span>
-              <span className="text-rl-red font-semibold">{losses}L</span>
+              <span className="text-loss font-semibold">{losses}L</span>
             </div>
           </div>
 
@@ -280,8 +280,8 @@ const ComparisonTable = ({
             <div className={cn(
               "flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg",
               betterDelta > 0
-                ? "bg-rl-green/10 text-rl-green"
-                : "bg-rl-red/10 text-rl-red"
+                ? "bg-win/10 text-win"
+                : "bg-loss/10 text-loss"
             )}>
               <span>
                 You win <span className="font-bold">{Math.round(Math.abs(betterDelta))}%</span>
@@ -293,7 +293,7 @@ const ComparisonTable = ({
 
         {/* ── Stat rows ── */}
         <div className="border-t border-border/30">
-          <div className="grid grid-cols-3 px-4 py-2 bg-muted/30 text-[10px] font-semibold uppercase tracking-wide">
+          <div className="grid grid-cols-3 px-4 py-2 bg-muted/30 text-2xs font-semibold uppercase tracking-wide">
             <span className="text-primary">You</span>
             <span className="text-center text-muted-foreground">Stat</span>
             <span className="text-right text-muted-foreground">{teammateName}</span>
@@ -308,11 +308,11 @@ const ComparisonTable = ({
             }
             return (
               <div key={row.key} className="grid grid-cols-3 px-4 py-2.5 text-sm border-b border-border/20 last:border-0">
-                <span className={cn("font-mono font-bold", uWins ? "text-rl-green" : tWins ? "text-muted-foreground/50" : "")}>
+                <span className={cn("font-mono font-bold", uWins ? "text-win" : tWins ? "text-muted-foreground/50" : "")}>
                   {row.formatter(uVal)}
                 </span>
                 <span className="text-center text-xs text-muted-foreground">{row.label}</span>
-                <span className={cn("text-right font-mono font-bold", tWins ? "text-rl-green" : uWins ? "text-muted-foreground/50" : "")}>
+                <span className={cn("text-right font-mono font-bold", tWins ? "text-win" : uWins ? "text-muted-foreground/50" : "")}>
                   {row.formatter(tVal)}
                 </span>
               </div>
@@ -326,9 +326,9 @@ const ComparisonTable = ({
 
 // ─── Chart card ───────────────────────────────────────────────────────────────
 
-const TEAMMATE_COLOR = "hsl(25, 95%, 60%)";
+const TEAMMATE_COLOR = "hsl(var(--tier-platinum))";
 
-const StatChart = ({ title, description, data, userKey, teammateKey, teammateLabel, yAxisFormatter, yAxisDomain, accentColor = "hsl(212, 95%, 58%)" }: {
+const StatChart = ({ title, description, data, userKey, teammateKey, teammateLabel, yAxisFormatter, yAxisDomain, accentColor = "hsl(var(--primary))" }: {
   title: string; description: string; data: ChartDatum[];
   userKey: keyof ChartDatum; teammateKey?: keyof ChartDatum;
   teammateLabel?: string; yAxisFormatter?: (v: number) => string;
@@ -345,7 +345,6 @@ const StatChart = ({ title, description, data, userKey, teammateKey, teammateLab
   return (
     <Card className="overflow-hidden animate-fade-in-up">
       {/* Colored accent line */}
-      <div className="h-[2px] w-full" style={{ background: `linear-gradient(to right, ${accentColor}, transparent)` }} />
       <CardHeader className="pb-2 pt-3">
         <CardTitle className="text-base font-display">{title}</CardTitle>
         <CardDescription className="text-xs">{description}</CardDescription>
@@ -376,7 +375,7 @@ const StatChart = ({ title, description, data, userKey, teammateKey, teammateLab
               strokeWidth={2.5}
               fill={`url(#${gradId})`}
               dot={false}
-              activeDot={{ r: 5, strokeWidth: 2, stroke: accentColor, fill: "hsl(var(--background))", style: { filter: `drop-shadow(0 0 6px ${accentColor})` } }}
+              activeDot={{ r: 5, strokeWidth: 2, stroke: accentColor, fill: "hsl(var(--background))" }}
               isAnimationActive={true}
               animationDuration={900}
               animationEasing="ease-out"
@@ -389,7 +388,7 @@ const StatChart = ({ title, description, data, userKey, teammateKey, teammateLab
                 strokeWidth={2.5}
                 fill={`url(#${gradIdTeam})`}
                 dot={false}
-                activeDot={{ r: 5, strokeWidth: 2, stroke: TEAMMATE_COLOR, fill: "hsl(var(--background))", style: { filter: `drop-shadow(0 0 6px ${TEAMMATE_COLOR})` } }}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: TEAMMATE_COLOR, fill: "hsl(var(--background))" }}
                 isAnimationActive={true}
                 animationDuration={900}
                 animationEasing="ease-out"
@@ -438,17 +437,17 @@ const BestContributionCard = ({
             onClick={() => onToggleGame(game.id)}
           >
             {/* Colored top stripe */}
-            <div className={cn("h-0.5 w-full", isWin ? "bg-gradient-to-r from-rl-green/60 to-transparent" : "bg-gradient-to-r from-rl-red/60 to-transparent")} />
+            <div className={cn("h-0.5 w-full", isWin ? "bg-win" : "bg-loss")} />
 
             <div className="flex items-center justify-between py-2.5 px-3">
               <div className="flex items-center gap-3">
-                <span className={cn("w-1 h-7 rounded-full flex-shrink-0", isWin ? "bg-rl-green shadow-[0_0_8px_hsl(var(--rl-green)/0.6)]" : "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]")} />
+                <span className={cn("w-1 h-7 rounded-full flex-shrink-0", isWin ? "bg-win" : "bg-loss")} />
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className={cn("text-xs font-display font-bold", isWin ? "text-rl-green" : "text-rl-red")}>{isWin ? "WIN" : "LOSS"}</span>
-                    <Badge variant="outline" className="text-[9px] px-1 py-0">{game.game_mode}</Badge>
+                    <span className={cn("text-xs font-display font-bold", isWin ? "text-win" : "text-loss")}>{isWin ? "WIN" : "LOSS"}</span>
+                    <Badge variant="outline" className="text-2xs px-1 py-0">{game.game_mode}</Badge>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">{format(new Date(game.played_at), "MMM d, yyyy")}</p>
+                  <p className="text-2xs text-muted-foreground">{format(new Date(game.played_at), "MMM d, yyyy")}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -465,19 +464,19 @@ const BestContributionCard = ({
             {isOpen && (
               <div className="px-3 pb-3 pt-2 border-t border-border/30" onClick={(e) => e.stopPropagation()}>
                 <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 pb-1.5 mb-0.5 border-b border-border/20">
-                  <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                  <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                  <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-                  <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-                  <span className="text-[9px] text-muted-foreground font-semibold text-right">Sv</span>
-                  <span className="text-[9px] text-muted-foreground font-semibold text-right">Sh</span>
+                  <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                  <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                  <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+                  <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+                  <span className="text-2xs text-muted-foreground font-semibold text-right">Sv</span>
+                  <span className="text-2xs text-muted-foreground font-semibold text-right">Sh</span>
                 </div>
                 {teamOrder.map((teamColor) => {
                   const teamRows = sortedPlayers.filter((p) => (p.team ?? "blue") === teamColor);
                   if (!teamRows.length) return null;
                   return (
                     <div key={teamColor} className="mb-1">
-                      <p className={cn("text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5", teamColor === "blue" ? "text-blue-400" : "text-orange-400")}>{teamColor}</p>
+                      <p className={cn("text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5", teamColor === "blue" ? "text-team-blue" : "text-team-orange")}>{teamColor}</p>
                       {teamRows.map((p) => {
                         const isUser = matchesTarget(p, userTarget);
                         return (
@@ -496,7 +495,7 @@ const BestContributionCard = ({
                                 ) : (
                                   <span className={cn("text-xs font-medium leading-snug break-words min-w-0", isUser ? "text-primary" : "text-foreground")}>{p.player_name}</span>
                                 )}
-                                {p.is_mvp && <span className="text-[9px] text-yellow-400 font-bold leading-snug flex-shrink-0">MVP</span>}
+                                {p.is_mvp && <span className="text-2xs text-gold font-bold leading-snug flex-shrink-0">MVP</span>}
                               </div>
                               {p.contribution_score != null && p.contribution_score > 0 && (
                                 <div className="mt-0.5"><CarryMeter score={p.contribution_score} teamSize={teamSize} size="sm" /></div>
@@ -830,13 +829,13 @@ const Stats = () => {
   }, [rangeFilteredGames, teammateTarget, userTarget]);
 
   const chartDefinitions = [
-    { id: "points",     title: "Points",       description: "Score output per match.",       userKey: "points"     as const, teammateKey: "teammatePoints"   as const, accentColor: "hsl(212, 95%, 58%)"  },
-    { id: "goals",      title: "Goals",        description: "Finishing stats per match.",    userKey: "goals"      as const, teammateKey: "teammateGoals"    as const, accentColor: "hsl(25, 95%, 60%)"   },
-    { id: "assists",    title: "Assists",       description: "Playmaking trend.",             userKey: "assists"    as const, teammateKey: "teammateAssists"  as const, accentColor: "hsl(160, 60%, 50%)"  },
-    { id: "saves",      title: "Saves",        description: "Defensive stops.",              userKey: "saves"      as const, teammateKey: "teammateSaves"    as const, accentColor: "hsl(270, 70%, 65%)"  },
-    { id: "shots",      title: "Shots",        description: "Shot volume.",                  userKey: "shots"      as const, teammateKey: "teammateShots"    as const, accentColor: "hsl(48, 95%, 58%)"   },
-    { id: "mvpRate",    title: "MVP Rate",     description: "Cumulative MVP %.",             userKey: "mvpRate"    as const, teammateKey: "teammateMvpRate"  as const, accentColor: "hsl(48, 95%, 58%)",  yAxisFormatter: (v: number) => `${Math.round(v)}%`, yAxisDomain: [0, 100] as [number, number] },
-    { id: "carryScore", title: "Contribution", description: "Contribution score per game. 100 = equal share.", userKey: "carryScore" as const, accentColor: "hsl(270, 70%, 65%)", yAxisDomain: [0, 200] as [number, number] },
+    { id: "points",     title: "Points",       description: "Score output per match.",       userKey: "points"     as const, teammateKey: "teammatePoints"   as const, accentColor: "hsl(var(--primary))"  },
+    { id: "goals",      title: "Goals",        description: "Finishing stats per match.",    userKey: "goals"      as const, teammateKey: "teammateGoals"    as const, accentColor: "hsl(var(--primary))"   },
+    { id: "assists",    title: "Assists",       description: "Playmaking trend.",             userKey: "assists"    as const, teammateKey: "teammateAssists"  as const, accentColor: "hsl(var(--primary))"  },
+    { id: "saves",      title: "Saves",        description: "Defensive stops.",              userKey: "saves"      as const, teammateKey: "teammateSaves"    as const, accentColor: "hsl(var(--primary))"  },
+    { id: "shots",      title: "Shots",        description: "Shot volume.",                  userKey: "shots"      as const, teammateKey: "teammateShots"    as const, accentColor: "hsl(var(--primary))"   },
+    { id: "mvpRate",    title: "MVP Rate",     description: "Cumulative MVP %.",             userKey: "mvpRate"    as const, teammateKey: "teammateMvpRate"  as const, accentColor: "hsl(var(--primary))",  yAxisFormatter: (v: number) => `${Math.round(v)}%`, yAxisDomain: [0, 100] as [number, number] },
+    { id: "carryScore", title: "Contribution", description: "Contribution score per game. 100 = equal share.", userKey: "carryScore" as const, accentColor: "hsl(var(--primary))", yAxisDomain: [0, 200] as [number, number] },
   ];
 
   const bestContributionGames = useMemo(() =>
@@ -913,9 +912,9 @@ const Stats = () => {
   const mmrChartData = useMemo(() => {
     const MODES = ["1v1", "2v2", "3v3"] as const;
     const MODE_COLORS: Record<string, string> = {
-      "1v1": "hsl(271, 81%, 65%)",
-      "2v2": "hsl(212, 95%, 58%)",
-      "3v3": "hsl(142, 71%, 45%)",
+      "1v1": "hsl(var(--tier-champion))",
+      "2v2": "hsl(var(--tier-platinum))",
+      "3v3": "hsl(var(--gold))",
     };
 
     // Collect per-game MMR points grouped by mode (oldest→newest, already sorted)
@@ -999,7 +998,7 @@ const Stats = () => {
             className={cn(
               "flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-semibold transition-all",
               pageTab === "leaderboard"
-                ? "bg-yellow-400/15 text-yellow-300 shadow-sm"
+                ? "bg-gold/15 text-gold shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -1032,7 +1031,7 @@ const Stats = () => {
             className={cn(
               "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all",
               statsView === "tournaments"
-                ? "bg-yellow-400/15 text-yellow-300 shadow-sm"
+                ? "bg-gold/15 text-gold shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -1144,7 +1143,7 @@ const Stats = () => {
             {showOthersPanel && (
               <div className="rounded-lg border border-border/50 bg-muted/20 p-3 space-y-3">
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Casual Soccer</p>
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Casual Soccer</p>
                   <div className="flex flex-wrap gap-1.5">
                     {([
                       { mode: "1v1", label: "1v1", type: "casual" },
@@ -1169,7 +1168,7 @@ const Stats = () => {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Extra Competitive</p>
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Extra Competitive</p>
                   <div className="flex flex-wrap gap-1.5">
                     {([
                       { mode: "rumble_3v3",     label: "3v3 Rumble"    },
@@ -1295,25 +1294,25 @@ const Stats = () => {
                         return safeNumber(b.contribution_score) - safeNumber(a.contribution_score);
                       });
                       return (
-                        <Card key={g.id} className={cn("overflow-hidden transition-all duration-200", isWin ? "border-rl-green/20" : "border-rl-red/20")}>
+                        <Card key={g.id} className={cn("overflow-hidden transition-all duration-200", isWin ? "border-win/20" : "border-loss/20")}>
                           {/* Colored top stripe */}
-                          <div className={cn("h-0.5 w-full", isWin ? "bg-gradient-to-r from-rl-green/80 via-rl-green/40 to-transparent" : "bg-gradient-to-r from-rl-red/80 via-rl-red/40 to-transparent")} />
+                          <div className={cn("h-0.5 w-full", isWin ? "bg-win" : "bg-loss")} />
                           <CardContent className="py-3 px-4">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3 min-w-0">
-                                <span className={cn("w-1.5 h-8 rounded-full flex-shrink-0", isWin ? "bg-rl-green shadow-[0_0_8px_hsl(var(--rl-green)/0.6)]" : "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]")} />
+                                <span className={cn("w-1.5 h-8 rounded-full flex-shrink-0", isWin ? "bg-win" : "bg-loss")} />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5 flex-nowrap">
-                                    <span className={cn("font-display font-bold text-sm flex-shrink-0", isWin ? "text-rl-green" : "text-rl-red")}>{isWin ? "WIN" : "LOSS"}</span>
+                                    <span className={cn("font-display font-bold text-sm flex-shrink-0", isWin ? "text-win" : "text-loss")}>{isWin ? "WIN" : "LOSS"}</span>
                                     {hasScore && (
                                       <span className="font-display font-bold text-sm flex-shrink-0">
-                                        <span className={isWin ? "text-rl-green" : "text-rl-red"}>{teamGoals}</span>
+                                        <span className={isWin ? "text-win" : "text-loss"}>{teamGoals}</span>
                                         <span className="text-muted-foreground mx-0.5">–</span>
                                         <span className="text-muted-foreground">{oppGoals}</span>
                                       </span>
                                     )}
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 flex-shrink-0">{g.game_mode}</Badge>
-                                    {userRow?.is_mvp && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-yellow-400/15 text-yellow-400 flex-shrink-0">MVP</span>}
+                                    <Badge variant="outline" className="text-2xs px-1.5 py-0 flex-shrink-0">{g.game_mode}</Badge>
+                                    {userRow?.is_mvp && <span className="text-2xs font-bold px-1.5 py-0.5 rounded-full bg-gold/15 text-gold flex-shrink-0">MVP</span>}
                                   </div>
                                   <p className="text-xs text-muted-foreground">{format(new Date(g.played_at), "MMM d, h:mm a")}</p>
                                 </div>
@@ -1340,19 +1339,19 @@ const Stats = () => {
                             {isExpanded && (
                               <div className="mt-3 pt-3 border-t border-border/40">
                                 <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-                                  <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                                  <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                                  <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-                                  <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-                                  <span className="text-[9px] text-muted-foreground font-semibold text-right">SV</span>
-                                  <span className="text-[9px] text-muted-foreground font-semibold text-right">SH</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold text-right">SV</span>
+                                  <span className="text-2xs text-muted-foreground font-semibold text-right">SH</span>
                                 </div>
                                 {teamOrder.map((teamColor) => {
                                   const teamRows = sortedPlayers.filter((p) => (p.team ?? "blue") === teamColor);
                                   if (!teamRows.length) return null;
                                   return (
                                     <div key={teamColor} className="mb-1">
-                                      <p className={cn("text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2", teamColor === "blue" ? "text-blue-400" : "text-orange-400")}>{teamColor}</p>
+                                      <p className={cn("text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2", teamColor === "blue" ? "text-team-blue" : "text-team-orange")}>{teamColor}</p>
                                       {teamRows.map((p) => {
                                         const isMe = matchesTarget(p, userTarget);
                                         const isFriend = teammateTarget ? matchesTarget(p, teammateTarget) : false;
@@ -1371,7 +1370,7 @@ const Stats = () => {
                                                 ) : (
                                                   <span className={cn("text-xs font-medium leading-snug break-words min-w-0", isMe ? "text-primary" : isFriend ? "text-secondary" : "text-foreground")}>{p.player_name}</span>
                                                 )}
-                                                {p.is_mvp && <span className="text-[9px] text-yellow-400 font-bold leading-snug flex-shrink-0">MVP</span>}
+                                                {p.is_mvp && <span className="text-2xs text-gold font-bold leading-snug flex-shrink-0">MVP</span>}
                                               </div>
                                               {safeNumber(p.contribution_score) > 0 && (
                                                 <div className="mt-0.5"><CarryMeter score={safeNumber(p.contribution_score)} teamSize={teamSize} size="sm" /></div>
@@ -1453,7 +1452,6 @@ const Stats = () => {
 
             {mmrChartData.activeModes.length > 0 && (
               <Card className="overflow-hidden animate-fade-in-up">
-                <div className="h-[2px] w-full" style={{ background: "linear-gradient(to right, hsl(212, 95%, 58%), transparent)" }} />
                 <CardHeader className="pb-2 pt-3">
                   <CardTitle className="text-base font-display">MMR History</CardTitle>
                   <CardDescription className="text-xs">Competitive MMR per game · filtered by selected time range</CardDescription>

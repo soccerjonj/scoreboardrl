@@ -28,19 +28,19 @@ export default function TournamentLiveBanner() {
       <>
         <button
           onClick={() => setOpen(true)}
-          className="w-full flex items-center justify-between gap-3 px-4 py-2 border-b border-yellow-400/30 bg-gradient-to-r from-yellow-400/15 via-yellow-400/8 to-yellow-400/15 hover:from-yellow-400/20 hover:via-yellow-400/12 hover:to-yellow-400/20 transition-colors"
+          className="w-full flex items-center justify-between gap-3 px-4 py-2 border-b border-gold/30 bg-gold/10 hover:bg-gold/20 transition-colors"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Trophy className="w-4 h-4 text-yellow-400 shrink-0 animate-pulse" />
-            <span className="text-xs font-semibold text-yellow-300 truncate">
+            <Trophy className="w-4 h-4 text-gold shrink-0 animate-pulse" />
+            <span className="text-xs font-semibold text-gold truncate">
               Tournament Active
             </span>
-            <span className="text-xs text-yellow-400/70 truncate">
+            <span className="text-xs text-gold/70 truncate">
               · {activeTournament.game_mode} {TOURNAMENT_TYPE_LABELS[activeTournament.tournament_type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? activeTournament.tournament_type}
               {currentRound && ` · ${ROUND_LABELS[currentRound]}`}
             </span>
           </div>
-          <span className="flex items-center gap-1 text-xs font-semibold text-yellow-300 shrink-0">
+          <span className="flex items-center gap-1 text-xs font-semibold text-gold shrink-0">
             Open <ChevronRight className="w-3 h-3" />
           </span>
         </button>
@@ -59,7 +59,7 @@ export default function TournamentLiveBanner() {
     const busy = isAccepting || isDeclining;
 
     return (
-      <div className="w-full flex items-center justify-between gap-2 px-4 py-2 border-b border-primary/30 bg-gradient-to-r from-primary/15 via-primary/8 to-primary/15">
+      <div className="w-full flex items-center justify-between gap-2 px-4 py-2 border-b border-primary/30 bg-primary/10">
         <div className="flex items-center gap-2 min-w-0">
           <Trophy className="w-4 h-4 text-primary shrink-0" />
           <span className="text-xs font-semibold text-foreground truncate">
@@ -72,7 +72,7 @@ export default function TournamentLiveBanner() {
             · {invite.game_mode} {typeLabel}
           </span>
           {pendingInvites.length > 1 && (
-            <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+            <span className="text-2xs font-mono text-muted-foreground shrink-0">
               +{pendingInvites.length - 1} more
             </span>
           )}
@@ -85,7 +85,7 @@ export default function TournamentLiveBanner() {
               setPendingAction(null);
             }}
             disabled={busy}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-rl-red hover:bg-rl-red/10 transition-colors disabled:opacity-50"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-loss hover:bg-loss/10 transition-colors disabled:opacity-50"
           >
             {isDeclining ? <Loader2 className="w-3 h-3 animate-spin" /> : <XIcon className="w-3 h-3" />}
             <span className="hidden sm:inline">Decline</span>

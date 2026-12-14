@@ -45,7 +45,7 @@ const BottomNav = () => {
               <div className={cn(
                 "w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-200",
                 active
-                  ? "bg-primary shadow-[0_0_20px_hsl(var(--primary)/0.55)] scale-105"
+                  ? "bg-primary scale-105"
                   : "bg-primary/20 border border-primary/30"
               )}>
                 <tab.icon className={cn("w-5 h-5", active ? "text-white" : "text-primary")} />
@@ -59,23 +59,23 @@ const BottomNav = () => {
                   <tab.icon className={cn(
                     "w-5 h-5 transition-all duration-200",
                     active
-                      ? "text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.8)]"
+                      ? "text-primary"
                       : "text-muted-foreground"
                   )} />
                   {tab.to === "/friends" && unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] rounded-full bg-rl-red text-[9px] font-bold text-white flex items-center justify-center px-0.5 leading-none">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] rounded-full bg-loss text-2xs font-bold text-white flex items-center justify-center px-0.5 leading-none">
                       {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                   )}
                 </div>
                 <span className={cn(
-                  "text-[10px] font-medium transition-colors duration-200",
+                  "text-2xs font-medium transition-colors duration-200",
                   active ? "text-primary" : "text-muted-foreground"
                 )}>
                   {tab.label}
                 </span>
                 {active && (
-                  <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary shadow-[0_0_6px_hsl(var(--primary)/0.9)]" />
+                  <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary" />
                 )}
               </>
             );

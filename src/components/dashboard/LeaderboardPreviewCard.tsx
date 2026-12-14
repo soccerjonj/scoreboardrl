@@ -12,7 +12,7 @@ interface LeaderEntry {
   rank: number;
 }
 
-const rankColors = ["text-yellow-400", "text-slate-300", "text-amber-600"];
+const rankColors = ["text-gold", "text-tier-silver", "text-tier-bronze"];
 
 const LeaderboardPreviewCard = () => {
   const [entries, setEntries] = useState<LeaderEntry[]>([]);
@@ -30,11 +30,11 @@ const LeaderboardPreviewCard = () => {
   if (!loading && entries.length === 0) return null;
 
   return (
-    <Card className="border-border/50 bg-card/80 animate-fade-in-up overflow-hidden">
+    <Card className="border-border/50 bg-card animate-fade-in-up overflow-hidden">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-display flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-yellow-400" />
+            <Trophy className="w-4 h-4 text-gold" />
             Season Leaders
           </CardTitle>
           <Link to="/leaderboard" className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
@@ -60,7 +60,7 @@ const LeaderboardPreviewCard = () => {
                   <img src={entry.avatar_url} alt={entry.rl_name} loading="lazy" decoding="async" className="w-6 h-6 rounded-full object-cover shrink-0" />
                 ) : (
                   <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center shrink-0">
-                    <span className="text-[10px] font-bold">{(entry.rl_name || "?")[0].toUpperCase()}</span>
+                    <span className="text-2xs font-bold">{(entry.rl_name || "?")[0].toUpperCase()}</span>
                   </div>
                 )}
                 <span className="text-sm font-medium flex-1 truncate">{entry.rl_name || "Unknown"}</span>

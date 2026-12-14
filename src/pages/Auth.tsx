@@ -68,23 +68,6 @@ const Auth = () => {
 
   return (
     <div className="relative min-h-[100dvh] bg-background overflow-y-auto">
-      {/* Soft ambient glow — gives the auth screen a touch of depth */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 0%, hsl(var(--primary) / 0.18) 0%, transparent 55%)",
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 100%, hsl(250, 80%, 70%, 0.10) 0%, transparent 50%)",
-        }}
-      />
 
       <div
         className="relative min-h-[100dvh] flex flex-col items-center justify-center px-4 py-10"
@@ -138,7 +121,7 @@ const Auth = () => {
               </CardFooter>
             </Card>
           ) : (
-          <Card className="border-border/50 bg-card/70 backdrop-blur-md shadow-2xl shadow-primary/5">
+          <Card className="border-border/50 bg-card backdrop-blur-md shadow-primary/5">
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-2xl font-display">
                 {mode === "signin" && "Welcome back"}
@@ -239,7 +222,7 @@ const Auth = () => {
           )}
 
           {/* Footer attribution */}
-          <p className="text-center text-[10px] text-muted-foreground/60 tracking-wider uppercase">
+          <p className="text-center text-2xs text-muted-foreground/60 tracking-wider uppercase">
             Track · Compare · Carry
           </p>
         </div>

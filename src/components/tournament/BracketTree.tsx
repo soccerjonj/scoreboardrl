@@ -58,7 +58,7 @@ function Bo3SegmentedRing({
         {[0, 1, 2].map((i) => {
           const game = segments[i];
           const color = game
-            ? (game.result === "win" ? "hsl(var(--rl-green))" : "hsl(var(--rl-red))")
+            ? (game.result === "win" ? "hsl(var(--win))" : "hsl(var(--loss))")
             : "hsl(var(--border))";
           const opacity = game ? 1 : 0.45;
 
@@ -104,21 +104,21 @@ function RoundNode({
 
   // Center label content — same in both Bo3 and single-game variants
   const centerContent = !hasResult && !isActive ? (
-    <span className="text-[10px] text-muted-foreground font-bold">?</span>
+    <span className="text-2xs text-muted-foreground font-bold">?</span>
   ) : isActive && !hasResult ? (
-    <span className="text-[10px] text-yellow-400 font-bold">–</span>
+    <span className="text-2xs text-gold font-bold">–</span>
   ) : hasResult && isWon ? (
-    <span className="text-xs font-bold text-rl-green">W</span>
+    <span className="text-xs font-bold text-win">W</span>
   ) : hasResult && isEliminated ? (
-    <span className="text-xs font-bold text-rl-red">L</span>
+    <span className="text-xs font-bold text-loss">L</span>
   ) : hasResult ? (
-    <span className="text-[10px] font-bold text-yellow-400">{wins}-{losses}</span>
+    <span className="text-2xs font-bold text-gold">{wins}-{losses}</span>
   ) : null;
 
   return (
     <div className="flex flex-col items-center gap-1">
       {/* Round label */}
-      <span className="text-[9px] text-muted-foreground uppercase tracking-wide font-semibold">
+      <span className="text-2xs text-muted-foreground uppercase tracking-wide font-semibold">
         {ROUND_SHORT[roundKey]}
       </span>
 
@@ -133,10 +133,10 @@ function RoundNode({
         <div
           className={cn(
             "w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border-2 transition-all bg-background relative z-10",
-            isActive && "border-yellow-400/60 bg-yellow-400/10 animate-pulse",
+            isActive && "border-gold/60 bg-gold/10 animate-pulse",
             !hasResult && !isActive && "border-border/40 bg-muted/20",
-            hasResult && isWon && "border-rl-green/60 bg-rl-green/10",
-            hasResult && isEliminated && "border-rl-red/60 bg-rl-red/10"
+            hasResult && isWon && "border-win/60 bg-win/10",
+            hasResult && isEliminated && "border-loss/60 bg-loss/10"
           )}
         >
           {centerContent}
@@ -181,7 +181,7 @@ export default function BracketTree({ rounds, outcome, className }: Props) {
             <p
               key={roundKey}
               className={cn(
-                "text-[8px] leading-tight text-center px-0.5",
+                "text-2xs leading-tight text-center px-0.5",
                 hasResult ? "text-foreground/70" : "text-muted-foreground/40"
               )}
             >
@@ -193,14 +193,14 @@ export default function BracketTree({ rounds, outcome, className }: Props) {
 
       {/* Outcome badge */}
       {outcome === "winner" && (
-        <div className="flex items-center gap-2 mt-1 px-3 py-2 rounded-lg bg-yellow-400/10 border border-yellow-400/30">
-          <Trophy className="w-4 h-4 text-yellow-400" />
-          <span className="text-sm font-bold text-yellow-400">Tournament Champion!</span>
+        <div className="flex items-center gap-2 mt-1 px-3 py-2 rounded-lg bg-gold/10 border border-gold/30">
+          <Trophy className="w-4 h-4 text-gold" />
+          <span className="text-sm font-bold text-gold">Tournament Champion!</span>
         </div>
       )}
       {outcome === "eliminated" && (
-        <div className="flex items-center gap-2 mt-1 px-3 py-2 rounded-lg bg-rl-red/10 border border-rl-red/20">
-          <span className="text-sm text-rl-red">
+        <div className="flex items-center gap-2 mt-1 px-3 py-2 rounded-lg bg-loss/10 border border-loss/20">
+          <span className="text-sm text-loss">
             Eliminated in {ROUND_LABELS[rounds.at(-1)?.round ?? "round_1"]}
           </span>
         </div>

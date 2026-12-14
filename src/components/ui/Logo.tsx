@@ -6,18 +6,13 @@ interface LogoProps {
 }
 
 const Logo = ({ size = "md", className }: LogoProps) => {
-  const textSize = size === "lg" ? "text-4xl" : size === "md" ? "text-xl" : "text-lg";
-  const badgeSize = size === "lg" ? "text-sm px-2 py-0.5" : "text-[10px] px-1.5 py-0.5";
+  const textSize = size === "lg" ? "text-3xl" : size === "md" ? "text-lg" : "text-base";
+  const badgeSize = size === "lg" ? "text-sm px-1.5 py-0.5" : "text-2xs px-1 py-0.5";
 
   return (
-    <span className={cn("font-display font-bold inline-flex items-center gap-1.5", textSize, className)}>
-      <span className="bg-gradient-to-r from-primary to-[hsl(250,80%,70%)] bg-clip-text text-transparent">
-        Scoreboard
-      </span>
-      <span className={cn(
-        "font-bold rounded-md bg-primary/15 text-primary border border-primary/30 leading-none inline-flex items-center",
-        badgeSize
-      )}>
+    <span className={cn("font-semibold tracking-tight inline-flex items-center gap-1.5 text-foreground", textSize, className)}>
+      Scoreboard
+      <span className={cn("font-bold rounded-[4px] bg-primary text-primary-foreground leading-none inline-flex items-center", badgeSize)}>
         RL
       </span>
     </span>

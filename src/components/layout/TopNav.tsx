@@ -100,7 +100,7 @@ const TopNav = () => {
             <div className="relative">
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] rounded-full bg-rl-red text-[9px] font-bold text-white flex items-center justify-center px-0.5 leading-none">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] rounded-full bg-loss text-2xs font-bold text-white flex items-center justify-center px-0.5 leading-none">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}

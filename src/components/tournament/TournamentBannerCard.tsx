@@ -14,7 +14,7 @@ export default function TournamentBannerCard() {
 
   return (
     <>
-      <Card className="border-border/40 bg-card/60 border-dashed">
+      <Card className="border-border/40 bg-card border-dashed">
         <CardContent className="py-3 px-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-muted-foreground shrink-0" />

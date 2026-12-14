@@ -3,9 +3,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
 const MODE_COLORS: Record<string, string> = {
-  "1v1": "hsl(271, 81%, 65%)",
-  "2v2": "hsl(212, 95%, 58%)",
-  "3v3": "hsl(142, 71%, 45%)",
+  "1v1": "hsl(var(--tier-champion))",
+  "2v2": "hsl(var(--tier-platinum))",
+  "3v3": "hsl(var(--gold))",
 };
 
 type Point = Record<string, string | number | null>;
@@ -20,7 +20,7 @@ function CustomTooltip({ active, payload, color }: any) {
   const p = payload[0];
   if (p.value == null) return null;
   return (
-    <div className="rounded-lg border border-border/60 bg-card/95 backdrop-blur-sm px-2.5 py-1.5 text-xs shadow-xl">
+    <div className="rounded-lg border border-border/60 bg-card/95 backdrop-blur-sm px-2.5 py-1.5 text-xs">
       <p className="font-bold" style={{ color }}>{p.value} MMR</p>
       <p className="text-muted-foreground">{p.payload?.fullLabel ?? p.payload?.label}</p>
     </div>
@@ -58,13 +58,13 @@ function ModeChart({ mode, points }: { mode: string; points: Point[] }) {
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
           <span className="text-xs font-semibold text-foreground">{mode}</span>
-          <span className="text-[10px] text-muted-foreground">{modePoints.length} games</span>
+          <span className="text-2xs text-muted-foreground">{modePoints.length} games</span>
         </div>
         <div className="flex items-center gap-1">
           {trending
-            ? <TrendingUp  className="w-3 h-3 text-rl-green" />
-            : <TrendingDown className="w-3 h-3 text-rl-red" />}
-          <span className={`text-[10px] font-bold ${delta >= 0 ? "text-rl-green" : "text-rl-red"}`}>
+            ? <TrendingUp  className="w-3 h-3 text-win" />
+            : <TrendingDown className="w-3 h-3 text-loss" />}
+          <span className={`text-2xs font-bold ${delta >= 0 ? "text-win" : "text-loss"}`}>
             {delta >= 0 ? "+" : ""}{delta}
           </span>
         </div>
@@ -100,7 +100,7 @@ function ModeChart({ mode, points }: { mode: string; points: Point[] }) {
       </div>
 
       {/* Min / current / max footnote */}
-      <div className="flex justify-between text-[10px] text-muted-foreground px-0.5">
+      <div className="flex justify-between text-2xs text-muted-foreground px-0.5">
         <span>{Math.min(...vals)}</span>
         <span className="font-semibold" style={{ color }}>{vals[vals.length - 1]} MMR</span>
         <span>{Math.max(...vals)}</span>
@@ -121,7 +121,7 @@ export default function PerformanceChart({ points, activeModes }: Props) {
   if (renderableModes.length === 0) return null;
 
   return (
-    <Card className="border-border/50 bg-card/80">
+    <Card className="border-border/50 bg-card">
       <CardContent className="pt-4 pb-3 space-y-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <TrendingUp className="w-3.5 h-3.5" />

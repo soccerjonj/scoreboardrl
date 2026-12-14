@@ -79,7 +79,7 @@ const Onboarding = () => {
           <p className="text-sm text-muted-foreground mt-1">What's your Rocket League username?</p>
         </div>
 
-        <Card className="border-border/50 bg-card/80 backdrop-blur-sm">
+        <Card className="border-border/50 bg-card backdrop-blur-sm">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-display">Your RL Username</CardTitle>
             <CardDescription className="text-xs">

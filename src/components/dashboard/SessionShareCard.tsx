@@ -59,7 +59,7 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
       className="bg-background text-foreground font-sans"
     >
       {/* Outer glow frame */}
-      <div className="w-full h-full p-12 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.18),_transparent_55%),_radial-gradient(ellipse_at_bottom,_hsl(var(--rl-purple)/0.15),_transparent_55%)]">
+      <div className="w-full h-full p-12 bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.18),_transparent_55%),_radial-gradient(ellipse_at_bottom,_hsl(var(--gold)/0.15),_transparent_55%)]">
         <div className="w-full h-full rounded-[40px] border-2 border-primary/30 bg-card/95 p-14 flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between">
@@ -77,17 +77,17 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
           {/* Headline W-L block */}
           <div className="mt-16 flex items-end justify-between gap-8">
             <div>
-              <p className="font-display text-[160px] font-black leading-none tracking-tight">
-                <span className="text-rl-green">{summary.wins}</span>
+              <p className="font-display text-[160px] font-bold leading-none tracking-tight">
+                <span className="text-win">{summary.wins}</span>
                 <span className="text-muted-foreground/40 mx-3">–</span>
-                <span className="text-rl-red">{summary.losses}</span>
+                <span className="text-loss">{summary.losses}</span>
               </p>
               <p className="text-[36px] uppercase tracking-[0.2em] text-muted-foreground font-bold mt-3">
                 Wins · Losses
               </p>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-display text-[140px] font-black text-primary leading-none tabular-nums">
+              <p className="font-display text-[140px] font-bold text-primary leading-none tabular-nums">
                 {winRate}<span className="text-[80px]">%</span>
               </p>
               <p className="text-[32px] uppercase tracking-[0.2em] text-muted-foreground font-bold mt-3">
@@ -104,8 +104,8 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
                 className={cn(
                   "w-7 h-7 rounded-full",
                   r === "win"
-                    ? "bg-rl-green shadow-[0_0_20px_hsl(var(--rl-green)/0.6)]"
-                    : "bg-rl-red shadow-[0_0_20px_hsl(var(--rl-red)/0.5)]"
+                    ? "bg-win"
+                    : "bg-loss"
                 )}
               />
             ))}
@@ -114,14 +114,14 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
           {/* 5-col stat grid */}
           <div className="mt-12 grid grid-cols-5 divide-x divide-border/30">
             {[
-              { label: "Goals",   value: summary.totals.goals,   avg: summary.averages.goalsPerGame,   color: "text-rl-orange" },
-              { label: "Assists", value: summary.totals.assists, avg: summary.averages.assistsPerGame, color: "text-rl-blue" },
-              { label: "Saves",   value: summary.totals.saves,   avg: summary.averages.savesPerGame,   color: "text-cyan-400" },
+              { label: "Goals",   value: summary.totals.goals,   avg: summary.averages.goalsPerGame,   color: "text-foreground" },
+              { label: "Assists", value: summary.totals.assists, avg: summary.averages.assistsPerGame, color: "text-foreground" },
+              { label: "Saves",   value: summary.totals.saves,   avg: summary.averages.savesPerGame,   color: "text-foreground" },
               { label: "Shots",   value: summary.totals.shots,   avg: summary.averages.shotsPerGame,   color: "text-muted-foreground" },
-              { label: "MVPs",    value: summary.totals.mvps,    avg: null,                            color: "text-yellow-400" },
+              { label: "MVPs",    value: summary.totals.mvps,    avg: null,                            color: "text-gold" },
             ].map(({ label, value, avg, color }) => (
               <div key={label} className="flex flex-col items-center justify-center px-3">
-                <span className={cn("font-display font-black text-[96px] leading-none tabular-nums", color)}>
+                <span className={cn("font-display font-bold text-[96px] leading-none tabular-nums", color)}>
                   {value}
                 </span>
                 <span className="text-[24px] uppercase tracking-[0.2em] text-muted-foreground font-bold mt-4">
@@ -167,9 +167,9 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
                     </div>
                     <div className="text-right">
                       <p className="font-mono text-[36px] font-bold tabular-nums">
-                        <span className="text-rl-green">{f.wins}</span>
+                        <span className="text-win">{f.wins}</span>
                         <span className="text-muted-foreground/60">-</span>
-                        <span className="text-rl-red">{f.losses}</span>
+                        <span className="text-loss">{f.losses}</span>
                       </p>
                       <p className="text-[22px] text-muted-foreground font-mono mt-1">
                         {Math.round(f.winRate)}% · {f.gamesTogether} games
@@ -189,7 +189,7 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
                   <p className="text-[28px] text-muted-foreground">
                     Most played: <span className="text-foreground font-bold">{topModeLabel}</span>
                     {topMode && (
-                      <span className="ml-3 text-rl-green font-bold">
+                      <span className="ml-3 text-win font-bold">
                         {topMode.wins}-{topMode.losses}
                       </span>
                     )}
@@ -197,17 +197,17 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
                 )}
                 <div className="flex items-center gap-3 flex-wrap">
                   {summary.badges.bestStreak >= 3 && (
-                    <span className="px-5 py-2 rounded-full bg-rl-orange/15 border border-rl-orange/40 text-rl-orange font-bold text-[24px]">
+                    <span className="px-5 py-2 rounded-full bg-team-orange/15 border border-team-orange/40 text-team-orange font-bold text-[24px]">
                       🔥 {summary.badges.bestStreak} streak
                     </span>
                   )}
                   {summary.badges.mvpCount > 0 && (
-                    <span className="px-5 py-2 rounded-full bg-yellow-400/15 border border-yellow-400/40 text-yellow-400 font-bold text-[24px]">
+                    <span className="px-5 py-2 rounded-full bg-gold/15 border border-gold/40 text-gold font-bold text-[24px]">
                       🏆 {summary.badges.mvpCount} MVP{summary.badges.mvpCount === 1 ? "" : "s"}
                     </span>
                   )}
                   {summary.badges.hatTrickGames > 0 && (
-                    <span className="px-5 py-2 rounded-full bg-rl-purple/15 border border-rl-purple/40 text-rl-purple font-bold text-[24px]">
+                    <span className="px-5 py-2 rounded-full bg-gold/15 border border-gold/40 text-gold font-bold text-[24px]">
                       ⚡ Hat trick
                     </span>
                   )}
@@ -220,7 +220,7 @@ const SessionShareCard = forwardRef<HTMLDivElement, Props>(({ summary, rlName },
           <div className="mt-10 pt-8 border-t-2 border-border/30 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Trophy className="w-10 h-10 text-primary" />
-              <span className="font-display font-black text-[34px] tracking-tight">
+              <span className="font-display font-bold text-[34px] tracking-tight">
                 ScoreboardRL
               </span>
             </div>

@@ -44,10 +44,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden flex flex-col">
-      {/* Background accents */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,hsl(212,95%,55%,0.15),transparent_55%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,hsl(25,95%,55%,0.10),transparent_55%)]" />
+    <div className="min-h-dvh relative overflow-hidden flex flex-col">
 
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -56,23 +53,23 @@ const Index = () => {
             <Link to="/" className="inline-block mb-6">
               <Logo size="lg" />
             </Link>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.05] mb-4">
-              Track every <span className="text-gradient-hero">Rocket League</span> match.
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.05] mb-4">
+              Track every <span className="text-primary">Rocket League</span> match.
             </h1>
             <p className="text-muted-foreground text-base sm:text-lg max-w-md mx-auto lg:mx-0 mb-6">
               Snap your scoreboard, log your stats, and see who really carries the team.
             </p>
             <div className="flex flex-wrap gap-2 justify-center lg:justify-start">
-              <Pill icon={<Camera className="w-4 h-4 text-primary" />} text="Snap & log" />
-              <Pill icon={<BarChart3 className="w-4 h-4 text-secondary" />} text="Stats & trends" />
-              <Pill icon={<Users className="w-4 h-4 text-rl-purple" />} text="Squad compare" />
+              <Pill icon={<Camera className="w-4 h-4 text-muted-foreground" />} text="Snap & log" />
+              <Pill icon={<BarChart3 className="w-4 h-4 text-muted-foreground" />} text="Stats & trends" />
+              <Pill icon={<Users className="w-4 h-4 text-muted-foreground" />} text="Squad compare" />
             </div>
           </div>
 
           {/* Right: sign in card */}
           <div className="w-full max-w-md mx-auto lg:mx-0 lg:ml-auto">
-            <div className="rounded-2xl border border-border bg-card/80 backdrop-blur-sm p-6 sm:p-8 shadow-xl">
-              <h2 className="font-display text-2xl font-bold mb-1">Sign in</h2>
+            <div className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+              <h2 className="text-2xl font-semibold tracking-tight mb-1">Sign in</h2>
               <p className="text-sm text-muted-foreground mb-6">Welcome back — let's check those stats.</p>
 
               <form onSubmit={handleSignIn} className="space-y-4">
@@ -91,7 +88,7 @@ const Index = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password">Password</Label>
-                    <Link to="/auth?mode=forgot" className="text-xs text-muted-foreground hover:text-primary">
+                    <Link to="/auth?mode=forgot" className="text-xs text-muted-foreground hover:text-foreground">
                       Forgot?
                     </Link>
                   </div>
@@ -114,7 +111,7 @@ const Index = () => {
 
               <p className="text-sm text-muted-foreground text-center mt-6">
                 New here?{" "}
-                <Link to="/auth?mode=signup" className="text-primary hover:underline font-medium">
+                <Link to="/auth?mode=signup" className="text-foreground underline decoration-primary underline-offset-4 hover:decoration-2 font-medium">
                   Create an account
                 </Link>
               </p>
@@ -131,7 +128,7 @@ const Index = () => {
 };
 
 const Pill = ({ icon, text }: { icon: React.ReactNode; text: string }) => (
-  <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-card/60 text-xs font-medium text-foreground">
+  <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-card text-xs font-medium text-foreground">
     {icon}
     {text}
   </span>

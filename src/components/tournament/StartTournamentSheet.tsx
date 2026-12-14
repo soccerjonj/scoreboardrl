@@ -144,7 +144,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
                 <ChevronLeft className="w-4 h-4" />
               </button>
             )}
-            <Trophy className="w-5 h-5 text-yellow-400" />
+            <Trophy className="w-5 h-5 text-gold" />
             {titleText}
           </SheetTitle>
         </SheetHeader>
@@ -157,7 +157,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
                 <button
                   key={mode}
                   onClick={() => handleModeSelect(mode)}
-                  className="flex flex-col items-center gap-2 p-6 rounded-xl border border-border/60 bg-card/60 hover:border-primary/50 hover:bg-primary/5 transition-all"
+                  className="flex flex-col items-center gap-2 p-6 rounded-xl border border-border/60 bg-card hover:border-primary/50 hover:bg-primary/5 transition-all"
                 >
                   <span className="font-display font-bold text-2xl text-primary">{mode}</span>
                   <span className="text-xs text-muted-foreground">Tournament</span>
@@ -177,7 +177,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
                   onClick={() => handleTypeSelect(type)}
                   disabled={starting}
                   className={cn(
-                    "flex flex-col items-center gap-2 p-5 rounded-xl border border-border/60 bg-card/60",
+                    "flex flex-col items-center gap-2 p-5 rounded-xl border border-border/60 bg-card",
                     "hover:border-primary/50 hover:bg-primary/5 transition-all",
                     "disabled:opacity-50 disabled:cursor-not-allowed"
                   )}

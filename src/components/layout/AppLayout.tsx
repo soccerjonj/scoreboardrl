@@ -33,7 +33,7 @@ const MobileHeader = () => {
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[14px] h-[14px] rounded-full bg-rl-red text-[9px] font-bold text-white flex items-center justify-center px-0.5 leading-none">
+              <span className="absolute top-1 right-1 min-w-[14px] h-[14px] rounded-full bg-loss text-2xs font-bold text-white flex items-center justify-center px-0.5 leading-none">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -124,7 +124,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
             transition: releasing ? "top 0.2s ease" : "none",
           }}
         >
-          <div className="w-8 h-8 rounded-full bg-card border border-border/50 shadow-lg flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full bg-card border border-border/50 flex items-center justify-center">
             {releasing ? (
               <Loader2 className="w-4 h-4 text-primary animate-spin" />
             ) : (

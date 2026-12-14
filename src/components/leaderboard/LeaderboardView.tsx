@@ -34,8 +34,8 @@ const STATS: { value: Stat; label: string; icon: React.ElementType; unit: string
   { value: "score",   label: "Points",  icon: Star,    unit: "pts"     },
 ];
 
-const rankColors = ["text-yellow-400", "text-slate-300", "text-amber-600"];
-const rankBg     = ["bg-yellow-400/10 border-yellow-400/20", "bg-slate-300/10 border-slate-300/20", "bg-amber-600/10 border-amber-600/20"];
+const rankColors = ["text-gold", "text-tier-silver", "text-tier-bronze"];
+const rankBg     = ["bg-gold/10 border-gold/20", "bg-tier-silver/10 border-tier-silver/20", "bg-tier-bronze/10 border-tier-bronze/20"];
 
 type Scope = "global" | "friends";
 
@@ -174,7 +174,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
 
       {/* Season ending soon banner */}
       {showEndingSoon && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-yellow-400/10 border border-yellow-400/25 text-xs text-yellow-300">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gold/10 border border-gold/25 text-xs text-gold">
           <span>⚠</span>
           <span>{currentSeason!.name} is ending soon — a new season will start shortly.</span>
         </div>
@@ -200,13 +200,13 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
       </div>
 
       {/* Rankings card */}
-      <Card className="border-border/50 bg-card/80 overflow-hidden">
+      <Card className="border-border/50 bg-card overflow-hidden">
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/30">
           <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
             <activeStat.icon className="w-3.5 h-3.5 text-primary" />
             Most {activeStat.label}
           </span>
-          <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+          <span className="text-2xs text-muted-foreground flex items-center gap-1">
             <Camera className="w-2.5 h-2.5" />
             {activeWindowLabel}
           </span>
@@ -269,10 +269,10 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
                     <div className="flex-1 min-w-0">
                       <p className={cn("font-display font-semibold text-sm truncate", isTop3 && rankColors[i])}>
                         {entry.rl_name || "Unknown"}
-                        {isMe && <span className="ml-2 text-[10px] text-primary font-normal">· you</span>}
+                        {isMe && <span className="ml-2 text-2xs text-primary font-normal">· you</span>}
                       </p>
                       {entry.globalRank != null && (
-                        <p className="text-[10px] text-muted-foreground font-mono">
+                        <p className="text-2xs text-muted-foreground font-mono">
                           #{entry.globalRank} globally
                         </p>
                       )}
@@ -282,7 +282,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
                     <div className="flex items-center gap-1 shrink-0">
                       <activeStat.icon className="w-3 h-3 text-muted-foreground" />
                       <span className="font-display font-bold text-sm">{entry.stat_value.toLocaleString()}</span>
-                      <span className="text-[10px] text-muted-foreground">{activeStat.unit}</span>
+                      <span className="text-2xs text-muted-foreground">{activeStat.unit}</span>
                     </div>
                   </Link>
                 );
@@ -297,7 +297,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
         const anchorTop3 = myEntry.rank <= 3;
         const anchorIdx  = myEntry.rank - 1;
         return (
-          <div className="sticky bottom-16 z-10 rounded-xl border border-primary/30 bg-card/95 backdrop-blur-sm shadow-lg shadow-black/20 overflow-hidden">
+          <div className="sticky bottom-16 z-10 rounded-xl border border-primary/30 bg-card/95 backdrop-blur-sm shadow-black/20 overflow-hidden">
             <div className="flex items-center gap-3 px-4 py-3 bg-primary/5">
               {/* Rank badge */}
               <div className={cn(
@@ -325,10 +325,10 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
               <div className="flex-1 min-w-0">
                 <p className={cn("font-display font-semibold text-sm truncate", anchorTop3 && rankColors[anchorIdx])}>
                   {myEntry.rl_name || "Unknown"}
-                  <span className="ml-2 text-[10px] text-primary font-normal">· you</span>
+                  <span className="ml-2 text-2xs text-primary font-normal">· you</span>
                 </p>
                 {myEntry.globalRank != null && (
-                  <p className="text-[10px] text-muted-foreground font-mono">#{myEntry.globalRank} globally</p>
+                  <p className="text-2xs text-muted-foreground font-mono">#{myEntry.globalRank} globally</p>
                 )}
               </div>
 
@@ -336,7 +336,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
               <div className="flex items-center gap-1 shrink-0">
                 <activeStat.icon className="w-3 h-3 text-muted-foreground" />
                 <span className="font-display font-bold text-sm">{myEntry.stat_value.toLocaleString()}</span>
-                <span className="text-[10px] text-muted-foreground">{activeStat.unit}</span>
+                <span className="text-2xs text-muted-foreground">{activeStat.unit}</span>
               </div>
             </div>
           </div>

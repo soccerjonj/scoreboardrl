@@ -76,17 +76,6 @@ const rankTierOptions: { value: RankTier; label: string }[] = [
   { value: "supersonic_legend", label: "Supersonic Legend" },
 ];
 
-const RANK_COLORS: Partial<Record<string, string>> = {
-  unranked: "text-muted-foreground",
-  bronze_1: "text-amber-700", bronze_2: "text-amber-700", bronze_3: "text-amber-700",
-  silver_1: "text-slate-400", silver_2: "text-slate-400", silver_3: "text-slate-400",
-  gold_1: "text-yellow-400", gold_2: "text-yellow-400", gold_3: "text-yellow-400",
-  platinum_1: "text-cyan-400", platinum_2: "text-cyan-400", platinum_3: "text-cyan-400",
-  diamond_1: "text-blue-400", diamond_2: "text-blue-400", diamond_3: "text-blue-400",
-  champion_1: "text-purple-400", champion_2: "text-purple-400", champion_3: "text-purple-400",
-  grand_champion_1: "text-red-400", grand_champion_2: "text-red-400", grand_champion_3: "text-red-400",
-  supersonic_legend: "text-primary",
-};
 
 const createEmptyRanks = (): Record<GameMode, RankInput> =>
   gameModes.reduce((acc, mode) => {
@@ -626,11 +615,11 @@ const FriendProfile = () => {
               {extraModeSummaries.map(({ mode, games, wins }) => {
                 const wr = Math.round((wins / games) * 100);
                 return (
-                  <div key={mode} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-card/60 border border-border/40 text-sm">
+                  <div key={mode} className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-card border border-border/40 text-sm">
                     <span className="font-medium text-muted-foreground">{EXTRA_MODE_LABELS[mode] ?? mode}</span>
                     <div className="flex items-center gap-3 text-xs font-mono">
                       <span className="text-muted-foreground">{games} games</span>
-                      <span className={wr >= 50 ? "text-rl-green font-bold" : "text-rl-red font-bold"}>{wr}% WR</span>
+                      <span className={wr >= 50 ? "text-win font-bold" : "text-loss font-bold"}>{wr}% WR</span>
                     </div>
                   </div>
                 );

@@ -72,7 +72,7 @@ export default function RecentTournaments({ tournaments, profileUserId, isOwnPro
   if (tournaments.length === 0) {
     if (!isOwnProfile) return null;
     return (
-      <Card className="border-border/50 bg-card/80 border-dashed">
+      <Card className="border-border/50 bg-card border-dashed">
         <CardContent className="pt-4 pb-3 text-center space-y-1.5">
           <Trophy className="w-8 h-8 text-muted-foreground/30 mx-auto" />
           <p className="text-sm text-muted-foreground">No tournaments yet</p>
@@ -91,12 +91,12 @@ export default function RecentTournaments({ tournaments, profileUserId, isOwnPro
     <div className="space-y-1.5">
       <div className="px-0.5 flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <Trophy className="w-3.5 h-3.5 text-yellow-400" />
+          <Trophy className="w-3.5 h-3.5 text-gold" />
           Tournaments
         </p>
-        <p className="text-[10px] text-muted-foreground font-mono">
+        <p className="text-2xs text-muted-foreground font-mono">
           {tournaments.length} entered
-          {wins > 0 && <span className="text-yellow-400 font-bold"> · {wins} {wins === 1 ? "win" : "wins"}</span>}
+          {wins > 0 && <span className="text-gold font-bold"> · {wins} {wins === 1 ? "win" : "wins"}</span>}
         </p>
       </div>
 
@@ -136,25 +136,25 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
   const reachedRoundLabel = roundIdx >= 0 ? ROUND_LABELS[ROUND_ORDER[roundIdx]] : "Round 1";
 
   const stripeColor = isWinner
-    ? "bg-gradient-to-r from-yellow-400/80 via-yellow-400/40 to-transparent"
+    ? "bg-gold"
     : isActive
-      ? "bg-gradient-to-r from-primary/60 via-primary/20 to-transparent"
+      ? "bg-primary"
       : isEliminated
-        ? "bg-gradient-to-r from-rl-red/60 via-rl-red/20 to-transparent"
-        : "bg-gradient-to-r from-border/60 via-border/20 to-transparent";
+        ? "bg-loss"
+        : "bg-border";
 
   const cardBorder = isWinner
-    ? "border-yellow-400/30"
+    ? "border-gold/30"
     : isActive
       ? "border-primary/30"
       : "border-border/30";
 
   const barColor = isWinner
-    ? "bg-yellow-400 shadow-[0_0_8px_rgb(250_204_21_/_0.6)]"
+    ? "bg-gold"
     : isActive
-      ? "bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.6)]"
+      ? "bg-primary"
       : isEliminated
-        ? "bg-rl-red shadow-[0_0_8px_hsl(var(--rl-red)/0.6)]"
+        ? "bg-loss"
         : "bg-border";
 
   const typeLabel = TOURNAMENT_TYPE_LABELS[tournament.tournament_type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? tournament.tournament_type;
@@ -298,28 +298,28 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                     {tournament.game_mode} {typeLabel}
                   </span>
                   {isSpecial && (
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground border-border/50 flex-shrink-0">
+                    <Badge variant="outline" className="text-2xs px-1.5 py-0 text-muted-foreground border-border/50 flex-shrink-0">
                       Special
                     </Badge>
                   )}
                   {isWinner && (
-                    <Badge className="text-[10px] px-1.5 py-0 bg-yellow-400/20 text-yellow-400 border-yellow-400/30 flex-shrink-0 font-bold">
+                    <Badge className="text-2xs px-1.5 py-0 bg-gold/20 text-gold border-gold/30 flex-shrink-0 font-bold">
                       Champion
                     </Badge>
                   )}
                   {isActive && (
-                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-primary border-primary/30 animate-pulse flex-shrink-0">
+                    <Badge variant="outline" className="text-2xs px-1.5 py-0 text-primary border-primary/30 animate-pulse flex-shrink-0">
                       Live
                     </Badge>
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   {isWinner ? (
-                    <span className="text-yellow-400/80 font-semibold">Won the final</span>
+                    <span className="text-gold/80 font-semibold">Won the final</span>
                   ) : isActive ? (
                     <span className="text-primary/80 font-semibold">In progress · {reachedRoundLabel}</span>
                   ) : isEliminated ? (
-                    <span className="text-rl-red/80 font-semibold">Out in {reachedRoundLabel}</span>
+                    <span className="text-loss/80 font-semibold">Out in {reachedRoundLabel}</span>
                   ) : (
                     <span>{reachedRoundLabel}</span>
                   )}
@@ -357,11 +357,11 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
           {games.length > 0 && teammates.length > 0 && (() => {
             // Outcome-themed accent for the hero banner
             const heroBg = isWinner
-              ? "bg-gradient-to-br from-yellow-400/20 via-yellow-400/10 to-transparent border-yellow-400/40"
+              ? "bg-gold/10 border-gold/40"
               : isEliminated
-                ? "bg-gradient-to-br from-rl-red/15 via-rl-red/8 to-transparent border-rl-red/30"
-                : "bg-gradient-to-br from-primary/15 via-primary/8 to-transparent border-primary/40";
-            const heroAccent = isWinner ? "text-yellow-400" : isEliminated ? "text-rl-red" : "text-primary";
+                ? "bg-loss/10 border-loss/30"
+                : "bg-primary/10 border-primary/40";
+            const heroAccent = isWinner ? "text-gold" : isEliminated ? "text-loss" : "text-primary";
 
             return (
               <div>
@@ -373,13 +373,13 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                   {/* Top line: Title + win/loss tally + per-game W/L history */}
                   <div className="relative flex items-end justify-between gap-3 mb-4 flex-wrap">
                     <div>
-                      <p className={cn("text-[10px] uppercase tracking-[0.2em] font-bold mb-1", heroAccent)}>
+                      <p className={cn("text-2xs uppercase tracking-[0.2em] font-bold mb-1", heroAccent)}>
                         Team Recap
                       </p>
                       <p className="font-display text-3xl font-bold leading-none">
-                        <span className="text-rl-green">{wins}</span>
+                        <span className="text-win">{wins}</span>
                         <span className="text-muted-foreground/60 mx-1.5">–</span>
-                        <span className="text-rl-red">{totalGames - wins}</span>
+                        <span className="text-loss">{totalGames - wins}</span>
                       </p>
                     </div>
                     {/* Per-game W/L dot history */}
@@ -390,8 +390,8 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                           className={cn(
                             "w-2.5 h-2.5 rounded-full",
                             g.result === "win"
-                              ? "bg-rl-green shadow-[0_0_6px_hsl(var(--rl-green)/0.5)]"
-                              : "bg-rl-red shadow-[0_0_6px_hsl(var(--rl-red)/0.5)]"
+                              ? "bg-win"
+                              : "bg-loss"
                           )}
                           title={g.result === "win" ? "Win" : "Loss"}
                         />
@@ -402,15 +402,15 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                   {/* Big stats line — horizontal split, no individual tile boxes */}
                   <div className="relative grid grid-cols-5 divide-x divide-foreground/[0.06]">
                     {[
-                      { label: "Goals",   value: teamTotals.goals,   color: "text-rl-orange" },
-                      { label: "Assists", value: teamTotals.assists, color: "text-rl-blue" },
-                      { label: "Saves",   value: teamTotals.saves,   color: "text-cyan-400" },
+                      { label: "Goals",   value: teamTotals.goals,   color: "text-foreground" },
+                      { label: "Assists", value: teamTotals.assists, color: "text-foreground" },
+                      { label: "Saves",   value: teamTotals.saves,   color: "text-foreground" },
                       { label: "Shots",   value: teamTotals.shots,   color: "text-muted-foreground/80" },
-                      { label: "MVPs",    value: teamTotals.mvps,    color: "text-yellow-400" },
+                      { label: "MVPs",    value: teamTotals.mvps,    color: "text-gold" },
                     ].map(({ label, value, color }) => (
                       <div key={label} className="flex flex-col items-center justify-center px-1">
                         <span className={cn("font-display font-bold text-2xl leading-none tabular-nums", color)}>{value}</span>
-                        <span className="text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
+                        <span className="text-2xs uppercase tracking-[0.15em] text-muted-foreground mt-1.5">{label}</span>
                       </div>
                     ))}
                   </div>
@@ -443,23 +443,23 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                               {p.displayName || <span className="italic text-muted-foreground">Unknown</span>}
                             </span>
                           </div>
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
+                          <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 font-semibold shrink-0">
                             {p.gamesCount}{p.gamesCount === 1 ? " game" : " games"}
                           </span>
                         </div>
 
                         {/* Inline horizontal stats row + avg carry */}
                         <div className="flex items-center gap-3 font-mono text-xs flex-wrap pl-3">
-                          <span className="text-rl-orange tabular-nums">{p.goals}G</span>
-                          <span className="text-rl-blue tabular-nums">{p.assists}A</span>
-                          <span className="text-cyan-400 tabular-nums">{p.saves}SV</span>
+                          <span className="text-foreground tabular-nums">{p.goals}G</span>
+                          <span className="text-foreground tabular-nums">{p.assists}A</span>
+                          <span className="text-foreground tabular-nums">{p.saves}SV</span>
                           <span className="text-muted-foreground tabular-nums">{p.shots}SH</span>
                           {p.mvps > 0 && (
-                            <span className="text-yellow-400 font-bold tabular-nums">{p.mvps} MVP</span>
+                            <span className="text-gold font-bold tabular-nums">{p.mvps} MVP</span>
                           )}
                           {avgContrib !== null && teamSize > 1 && (
                             <div className="ml-auto flex items-center gap-1.5 min-w-0">
-                              <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
+                              <span className="text-2xs uppercase tracking-wider text-muted-foreground/70 shrink-0">Carry</span>
                               <div className="w-16 shrink-0">
                                 <CarryMeter score={avgContrib} teamSize={teamSize} size="sm" />
                               </div>
@@ -505,8 +505,8 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                           <Badge
                             variant="outline"
                             className={cn(
-                              "text-[10px] px-1.5 py-0 font-bold",
-                              isWin ? "text-rl-green border-rl-green/30" : "text-rl-red border-rl-red/30"
+                              "text-2xs px-1.5 py-0 font-bold",
+                              isWin ? "text-win border-win/30" : "text-loss border-loss/30"
                             )}
                           >
                             {isWin ? "WIN" : "LOSS"}
@@ -518,17 +518,17 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                       {isGameExpanded && (
                         <div className="border-t border-border/20 px-2 pb-2 pt-2">
                           <div className="grid grid-cols-[1fr_2.5rem_2rem_2.5rem_2rem_2rem] gap-x-1 px-2 pb-1.5 mb-0.5 border-b border-border/20">
-                            <span className="text-[9px] text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">Score</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">G</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">A</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">SV</span>
-                            <span className="text-[9px] text-muted-foreground font-semibold text-right">SH</span>
+                            <span className="text-2xs text-muted-foreground font-semibold uppercase tracking-wide">Player</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">Score</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">G</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">A</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">SV</span>
+                            <span className="text-2xs text-muted-foreground font-semibold text-right">SH</span>
                           </div>
                           {groups.map((group, gi) => (
                             <div key={gi} className="mb-1">
                               {group.label && (
-                                <p className={cn("text-[10px] font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2", group.isMyTeam ? "text-primary/80" : "text-muted-foreground")}>
+                                <p className={cn("text-2xs font-bold uppercase tracking-wider mt-1.5 mb-0.5 px-2", group.isMyTeam ? "text-primary/80" : "text-muted-foreground")}>
                                   {group.label}
                                 </p>
                               )}
@@ -549,7 +549,7 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
                                         <span className={cn("text-xs font-medium leading-snug break-words", isSubject ? "text-primary font-semibold" : "text-foreground")}>
                                           {p.player_name || "—"}
                                         </span>
-                                        {p.is_mvp && <span className="shrink-0 text-[9px] text-yellow-400 font-bold leading-snug">MVP</span>}
+                                        {p.is_mvp && <span className="shrink-0 text-2xs text-gold font-bold leading-snug">MVP</span>}
                                       </div>
                                       {showMeter && <CarryMeter score={cs as number} teamSize={teamSize} size="sm" />}
                                     </div>

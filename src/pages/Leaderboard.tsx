@@ -26,7 +26,7 @@ const Leaderboard = () => {
       <div className="space-y-5">
         <div className="animate-fade-in-up">
           <h1 className="text-2xl font-display font-bold flex items-center gap-2">
-            <Trophy className="w-6 h-6 text-yellow-400" />
+            <Trophy className="w-6 h-6 text-gold" />
             Leaderboard
           </h1>
         </div>

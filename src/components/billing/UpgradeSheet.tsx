@@ -153,12 +153,12 @@ const TierCard = ({ name, price, period, features, highlight, badge, isCurrent, 
     "relative rounded-xl border p-4 space-y-3",
     highlight
       ? "border-primary/40 bg-primary/5"
-      : "border-border/50 bg-card/60"
+      : "border-border/50 bg-card"
   )}>
     {badge && (
       <Badge
         className={cn(
-          "absolute -top-2.5 left-3 text-[10px] px-2 py-0.5",
+          "absolute -top-2.5 left-3 text-2xs px-2 py-0.5",
           highlight ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"
         )}
       >

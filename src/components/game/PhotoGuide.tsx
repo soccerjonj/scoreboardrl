@@ -205,10 +205,10 @@ const PhotoGuide = () => {
         {tips.map((tip, i) => (
           <div
             key={tip.title}
-            className="flex gap-2.5 rounded-lg bg-card/60 border border-border/40 p-3"
+            className="flex gap-2.5 rounded-lg bg-card border border-border/40 p-3"
           >
             <span
-              className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold mt-0.5"
+              className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-2xs font-bold mt-0.5"
               style={{
                 backgroundColor: CALLOUT_COLORS[i],
                 color: i < 2 ? "#0b1121" : "white",
@@ -218,7 +218,7 @@ const PhotoGuide = () => {
             </span>
             <div className="space-y-0.5 min-w-0">
               <p className="text-xs font-semibold text-foreground/90">{tip.title}</p>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">{tip.detail}</p>
+              <p className="text-2xs text-muted-foreground leading-relaxed">{tip.detail}</p>
             </div>
           </div>
         ))}
