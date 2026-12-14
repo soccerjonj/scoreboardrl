@@ -22,143 +22,95 @@ interface PlayerStatsEditorProps {
   showDamage?: boolean;
 }
 
-const STAT_COLS: Array<{ key: keyof PlayerStat; label: string }> = [
-  { key: "score",   label: "SCR" },
-  { key: "goals",   label: "G"   },
-  { key: "assists", label: "A"   },
-  { key: "saves",   label: "SV"  },
-  { key: "shots",   label: "SH"  },
-];
-
 const PlayerStatsEditor = ({ players, onChange, userRlName, showDamage = false }: PlayerStatsEditorProps) => {
-  const updatePlayer = (index: number, field: keyof PlayerStat, value: any) => {
+  const updatePlayer = (index: number, field: keyof PlayerStat, value: unknown) => {
     const updated = [...players];
     updated[index] = { ...updated[index], [field]: value };
     onChange(updated);
   };
 
-  const blueTeam   = players.filter((p) => p.team === "blue");
-  const orangeTeam = players.filter((p) => p.team === "orange");
+  const cols: Array<{ key: keyof PlayerStat; label: string }> = [
+    { key: "score", label: "Score" },
+    { key: "goals", label: "Goals" },
+    { key: "assists", label: "Assists" },
+    { key: "saves", label: "Saves" },
+    showDamage ? { key: "damage", label: "Damage" } : { key: "shots", label: "Shots" },
+  ];
 
-  const lastColKey: keyof PlayerStat = showDamage ? "damage" : "shots";
-  const lastColLabel = showDamage ? "DMG" : "SH";
+  const renderTeam = (team: "blue" | "orange") => {
+    const members = players.filter((p) => p.team === team);
+    if (members.length === 0) return null;
+    const goals = members.reduce((s, p) => s + (p.goals || 0), 0);
 
-  const renderTeam = (
-    team: PlayerStat[],
-    teamLabel: string,
-    accent: { stripe: string; label: string; bg: string },
-  ) => (
-    <div className={cn("rounded-xl border border-border/40 overflow-hidden", accent.bg)}>
-      {/* Team header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/30 bg-card">
-        <div className="flex items-center gap-2">
-          <div className={cn("w-1.5 h-4 rounded-sm", accent.stripe)} />
-          <span className={cn("text-2xs font-semibold uppercase tracking-wider", accent.label)}>
-            {teamLabel}
+    return (
+      <section className="rounded-xl border border-border overflow-hidden">
+        <header className="flex items-center justify-between px-3 h-9 bg-secondary border-b border-border">
+          <span className="flex items-center gap-2 text-xs font-semibold">
+            <span className={cn("w-2 h-2 rounded-full", team === "blue" ? "bg-team-blue" : "bg-team-orange")} />
+            {team === "blue" ? "Blue" : "Orange"}
           </span>
-        </div>
-        {/* Column labels — aligned with the stat inputs in each row below */}
-        <div className="grid grid-cols-5 gap-1 text-2xs uppercase tracking-wider text-muted-foreground/70 w-[180px] sm:w-[210px] text-center">
-          {STAT_COLS.slice(0, 4).map((c) => (
-            <span key={c.key}>{c.label}</span>
-          ))}
-          <span>{lastColLabel}</span>
-        </div>
-      </div>
+          <span className="font-mono text-sm font-semibold tabular-nums">{goals}</span>
+        </header>
 
-      {/* Players */}
-      <div className="divide-y divide-border/30">
-        {team.map((player) => {
-          const globalIndex = players.indexOf(player);
-          const isUser =
-            !!userRlName && player.name.toLowerCase() === userRlName.toLowerCase();
+        <div className="divide-y divide-border">
+          {members.map((player) => {
+            const i = players.indexOf(player);
+            const isUser = !!userRlName && player.name.trim().toLowerCase() === userRlName.trim().toLowerCase();
 
-          return (
-            <div
-              key={globalIndex}
-              className={cn(
-                "px-2.5 py-2 flex items-center gap-2",
-                isUser && "bg-primary/5",
-              )}
-            >
-              {/* MVP toggle */}
-              <button
-                type="button"
-                onClick={() => updatePlayer(globalIndex, "is_mvp", !player.is_mvp)}
-                className={cn(
-                  "shrink-0 p-1 rounded transition-colors",
-                  player.is_mvp
-                    ? "text-gold"
-                    : "text-muted-foreground/40 hover:text-muted-foreground"
-                )}
-                title="MVP"
-                aria-label="Toggle MVP"
-              >
-                <Star className={cn("w-4 h-4", player.is_mvp && "fill-current")} />
-              </button>
-
-              {/* Name */}
-              <Input
-                value={player.name}
-                onChange={(e) => updatePlayer(globalIndex, "name", e.target.value)}
-                className={cn(
-                  "h-7 min-w-0 flex-1 text-xs px-2 font-semibold",
-                  isUser && "border-primary/40"
-                )}
-                placeholder="Player name"
-              />
-
-              {/* Stat inputs — fixed width grid lines up with the header labels */}
-              <div className="grid grid-cols-5 gap-1 shrink-0 w-[180px] sm:w-[210px]">
-                {STAT_COLS.slice(0, 4).map((col) => (
+            return (
+              <div key={i} className={cn("p-3 space-y-2", isUser && "bg-primary/[0.06]")}>
+                <div className="flex items-center gap-2">
                   <Input
-                    key={col.key}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    value={player[col.key] as number}
-                    onChange={(e) =>
-                      updatePlayer(globalIndex, col.key, parseInt(e.target.value) || 0)
-                    }
-                    className="h-7 px-1 text-xs text-center tabular-nums"
+                    value={player.name}
+                    onChange={(e) => updatePlayer(i, "name", e.target.value)}
+                    className={cn("h-11 flex-1 min-w-0 font-medium", isUser && "border-primary/50")}
+                    placeholder="Player name"
+                    aria-label="Player name"
                   />
-                ))}
-                {/* Shots OR Damage */}
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={(player[lastColKey] as number) ?? 0}
-                  onChange={(e) =>
-                    updatePlayer(globalIndex, lastColKey, parseInt(e.target.value) || 0)
-                  }
-                  className="h-7 px-1 text-xs text-center tabular-nums"
-                />
+                  {isUser && <span className="text-2xs font-semibold text-primary shrink-0">YOU</span>}
+                  <button
+                    type="button"
+                    onClick={() => updatePlayer(i, "is_mvp", !player.is_mvp)}
+                    className={cn(
+                      "h-11 w-11 shrink-0 flex items-center justify-center rounded-md border transition-colors active:scale-95",
+                      player.is_mvp ? "border-gold/50 bg-gold/10 text-gold" : "border-border text-subtle hover:text-muted-foreground"
+                    )}
+                    aria-pressed={player.is_mvp}
+                    aria-label={player.is_mvp ? "MVP (tap to unset)" : "Mark as MVP"}
+                  >
+                    <Star className={cn("w-5 h-5", player.is_mvp && "fill-current")} />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-5 gap-1.5">
+                  {cols.map((col) => (
+                    <label key={col.key} className="block">
+                      <span className="block text-2xs text-muted-foreground text-center mb-1">{col.label}</span>
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        value={(player[col.key] as number) ?? 0}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => updatePlayer(i, col.key, parseInt(e.target.value) || 0)}
+                        className="h-11 px-1 text-center font-mono tabular-nums text-base md:text-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
 
   return (
     <div className="space-y-3">
-      <p className="text-2xs text-muted-foreground leading-snug">
-        Review parsed stats before saving. Tap the star to flag MVP.
-      </p>
-      {blueTeam.length > 0 &&
-        renderTeam(blueTeam, "Blue Team", {
-          stripe: "bg-primary",
-          label: "text-primary",
-          bg: "bg-primary/[0.03]",
-        })}
-      {orangeTeam.length > 0 &&
-        renderTeam(orangeTeam, "Orange Team", {
-          stripe: "bg-team-orange",
-          label: "text-team-orange",
-          bg: "bg-team-orange/[0.04]",
-        })}
+      <p className="text-xs text-muted-foreground">Check the numbers against your photo. Tap the star for MVP.</p>
+      {renderTeam("blue")}
+      {renderTeam("orange")}
     </div>
   );
 };

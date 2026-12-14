@@ -32,9 +32,11 @@ interface ParsedScoreboard {
 interface ScoreboardUploaderProps {
   userRlName?: string | null;
   onParsed: (data: ParsedScoreboard, imageFile: File) => void;
+  /** Fallback when a photo can't be read. */
+  onManual?: () => void;
 }
 
-const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) => {
+const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUploaderProps) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -246,18 +248,16 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
     <>
     <div className="space-y-4">
       {!preview ? (
-        <div className="border-2 border-dashed border-border/50 rounded-xl p-8 text-center space-y-4">
-          <div className="flex flex-col items-center gap-2">
-            <Camera className="w-10 h-10 text-muted-foreground" />
-            <p className="text-muted-foreground text-sm">
-              Take a photo or upload a screenshot of the post-match scoreboard
-            </p>
-          </div>
+        <div className="rounded-xl border border-dashed border-border p-6 text-center space-y-4">
+          <p className="text-muted-foreground text-sm">
+            Snap the post-match scoreboard. We'll read every player's stats for you.
+          </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button
               type="button"
               variant="hero"
+              size="lg"
               onClick={() => isBlocked ? setShowUpgradeSheet(true) : cameraInputRef.current?.click()}
               className="gap-2"
             >
@@ -268,6 +268,7 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
             <Button
               type="button"
               variant="outline"
+              size="lg"
               onClick={() => isBlocked ? setShowUpgradeSheet(true) : fileInputRef.current?.click()}
               className="gap-2"
             >
@@ -303,7 +304,7 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
             {parsing && (
               <div className="absolute inset-0 pointer-events-none">
                 {/* Dark overlay */}
-                <div className="absolute inset-0 bg-background/40 backdrop-blur-[1px]" />
+                <div className="absolute inset-0 bg-background/50" />
                 
                 {/* Scanning line */}
                 <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-[scan_2s_ease-in-out_infinite]" />
@@ -316,9 +317,9 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
                 
                 {/* Status text */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                  <span className="text-sm font-medium text-primary bg-background/70 px-3 py-1 rounded-full">
-                    Analyzing scoreboard...
+                  <Loader2 className="w-7 h-7 animate-spin text-primary" />
+                  <span className="text-sm font-medium text-foreground bg-background/80 px-3 py-1 rounded-full">
+                    Reading stats… usually under 10s
                   </span>
                 </div>
               </div>
@@ -327,7 +328,8 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
             {!parsing && (
               <button
                 onClick={clearImage}
-                className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1.5 hover:bg-destructive transition-colors"
+                className="absolute top-2 right-2 h-10 w-10 flex items-center justify-center bg-background/85 rounded-full hover:bg-secondary transition-colors"
+                aria-label="Remove photo"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -338,17 +340,20 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
               base64 + mimeType in lastParseInput.current means we can rerun
               the parse without the user having to re-select the file. */}
           {!parsing && parseError && lastParseInput.current && (
-            <div className="rounded-lg border border-loss/30 bg-loss/5 px-3 py-3 space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-loss shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-gold shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-loss">Couldn't parse this scoreboard</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 break-words">
-                    {parseError}
-                  </p>
+                  <p className="text-sm font-semibold">We couldn't read this one</p>
+                  <ul className="text-xs text-muted-foreground mt-1.5 space-y-0.5 list-disc pl-4">
+                    <li>Get the whole scoreboard in frame</li>
+                    <li>Shoot straight-on, not at an angle</li>
+                    <li>Avoid glare and motion blur</li>
+                  </ul>
+                  <p className="text-2xs text-subtle mt-2 break-words">{parseError}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 pl-6">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="hero"
@@ -367,8 +372,13 @@ const ScoreboardUploader = ({ userRlName, onParsed }: ScoreboardUploaderProps) =
                   className="gap-1.5"
                 >
                   <X className="w-3.5 h-3.5" />
-                  Use different photo
+                  Different photo
                 </Button>
+                {onManual && (
+                  <Button type="button" variant="ghost" size="sm" onClick={onManual}>
+                    Enter manually
+                  </Button>
+                )}
               </div>
             </div>
           )}

@@ -49,8 +49,8 @@ const Onboarding = () => {
         .eq("user_id", user.id);
       if (error) throw error;
 
-      toast({ title: "Welcome to ScoreboardRL!" });
-      navigate("/dashboard");
+      toast({ title: "You're all set", description: "Snap the scoreboard from your last match to log your first game." });
+      navigate("/log-game");
     } catch (err: any) {
       toast({ title: "Failed to save", description: err.message, variant: "destructive" });
     } finally {

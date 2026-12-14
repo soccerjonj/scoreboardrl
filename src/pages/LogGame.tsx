@@ -15,6 +15,7 @@ import { Save, Loader2, AlertTriangle, ClipboardList, Trophy, X as XIcon, Clock 
 import { relativeDate } from "@/lib/relativeDate";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CarryMeter } from "@/components/game/CarryMeter";
+import MatchCard from "@/components/game/MatchCard";
 import ScoreboardUploader from "@/components/game/ScoreboardUploader";
 import PhotoGuide from "@/components/game/PhotoGuide";
 import PlayerStatsEditor from "@/components/game/PlayerStatsEditor";
@@ -189,6 +190,12 @@ interface PlayerStat {
   rank_division?: string | null;
 }
 
+const MODE_LABELS: Record<string, string> = {
+  "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4",
+  rumble_3v3: "3v3 Rumble", hoops_2v2: "2v2 Hoops", snowday_3v3: "3v3 Snow Day",
+  dropshot_3v3: "3v3 Dropshot", heatseeker_2v2: "2v2 Heatseeker",
+};
+
 const LogGame = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -213,7 +220,9 @@ const LogGame = () => {
   // silently drop the game from their stats.
   const [meName, setMeName] = useState<string | null>(null);
   const [notInGame, setNotInGame] = useState(false);
-  const [step, setStep] = useState<"upload" | "review">("upload");
+  const [step, setStep] = useState<"upload" | "review" | "done">("upload");
+  // Snapshot of what was just saved, for the post-save match card.
+  const [saved, setSaved] = useState<{ me: string | null; contribution: number | null; teamSize: number } | null>(null);
   const [currentRank, setCurrentRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
   // Rank parsed directly from the scoreboard — more accurate than shiftRank inference
   const [parsedNewRank, setParsedNewRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
@@ -365,6 +374,54 @@ const LogGame = () => {
   const effectiveMe = notInGame ? null : (meName ?? rlName);
   const meMatched = !!effectiveMe && players.some((p) => p.name.trim().toLowerCase() === effectiveMe.trim().toLowerCase());
   const needsMePick = namedPlayers.length > 0 && !meMatched && !notInGame;
+
+  const resetForNextGame = () => {
+    setPlayers([]);
+    setImageFile(null);
+    setWasPhotoParsed(false);
+    setMeName(null);
+    setNotInGame(false);
+    setResult("win");
+    setDivisionChange("none");
+    setParsedNewRank(null);
+    setMmr(null);
+    setMmrChange(null);
+    setConflictGame(null);
+    setPlayedAt(new Date().toISOString());
+    setSaved(null);
+    setStep("upload");
+    window.scrollTo(0, 0);
+  };
+
+  const startManualEntry = () => {
+    // Create empty players based on selected mode (auto-detect defaults to 2v2)
+    const modeForCount = isAutoDetect ? "2v2" : gameMode;
+    const count = modeForCount === "1v1" ? 1 : (modeForCount === "2v2" || modeForCount === "hoops_2v2" || modeForCount === "heatseeker_2v2") ? 2 : (modeForCount === "4v4") ? 4 : 3;
+    const emptyPlayers: PlayerStat[] = [];
+    for (let i = 0; i < count; i++) {
+      emptyPlayers.push({ name: i === 0 && rlName ? rlName : "", team: "blue", score: 0, goals: 0, assists: 0, saves: 0, shots: 0, damage: 0, is_mvp: false });
+    }
+    for (let i = 0; i < count; i++) {
+      emptyPlayers.push({ name: "", team: "orange", score: 0, goals: 0, assists: 0, saves: 0, shots: 0, damage: 0, is_mvp: false });
+    }
+    setPlayers(emptyPlayers);
+    setMeName(null);
+    setImageFile(null);
+    setWasPhotoParsed(false);
+    setNotInGame(false);
+    setPlayedAt(new Date().toISOString());
+    setStep("review");
+  };
+
+  // Keep the photo on screen during review so stats can be checked against it.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  useEffect(() => {
+    if (!imageFile) { setPhotoUrl(null); return; }
+    const url = URL.createObjectURL(imageFile);
+    setPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   const handleSave = async (override = false) => {
     if (!user) return;
@@ -698,8 +755,15 @@ const LogGame = () => {
         }
       }
 
-      toast({ title: "Game saved!", description: "Your game has been logged successfully." });
-      navigate("/dashboard");
+      const savedTeamSize = gameMode === "1v1" ? 1 : (gameMode === "2v2" || gameMode === "hoops_2v2" || gameMode === "heatseeker_2v2") ? 2 : gameMode === "4v4" ? 4 : 3;
+      const savedContrib = effectiveMe
+        ? calculateContributionScores(
+            players.map(p => ({ name: p.name, team: p.team, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots }))
+          ).get(players.find(p => norm(p.name) === norm(effectiveMe))?.name ?? "") ?? null
+        : null;
+      setSaved({ me: effectiveMe, contribution: savedContrib, teamSize: savedTeamSize });
+      setStep("done");
+      window.scrollTo(0, 0);
     } catch (err: any) {
       toast({
         title: "Failed to save game",
@@ -723,7 +787,7 @@ const LogGame = () => {
     <AppLayout>
       <div className="space-y-6">
         {/* Tournament start prompt — active state is handled by global TournamentLiveBanner */}
-        {!isTournamentActive && (
+        {!isTournamentActive && step !== "done" && (
           <button
             onClick={() => setShowStartTournament(true)}
             className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-border/40 bg-card hover:bg-card hover:border-primary/30 transition-colors text-left"
@@ -838,28 +902,12 @@ const LogGame = () => {
               )}
 
               <PhotoGuide />
-              <ScoreboardUploader userRlName={rlName} onParsed={handleParsed} />
+              <ScoreboardUploader userRlName={rlName} onParsed={handleParsed} onManual={startManualEntry} />
 
               <div className="mt-4 text-center">
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    // Create empty players based on selected mode (auto-detect defaults to 2v2)
-                    const modeForCount = isAutoDetect ? "2v2" : gameMode;
-                    const count = modeForCount === "1v1" ? 1 : (modeForCount === "2v2" || modeForCount === "hoops_2v2" || modeForCount === "heatseeker_2v2") ? 2 : (modeForCount === "4v4") ? 4 : 3;
-                    const emptyPlayers: PlayerStat[] = [];
-                    for (let i = 0; i < count; i++) {
-                      emptyPlayers.push({ name: "", team: "blue", score: 0, goals: 0, assists: 0, saves: 0, shots: 0, damage: 0, is_mvp: false });
-                    }
-                    for (let i = 0; i < count; i++) {
-                      emptyPlayers.push({ name: "", team: "orange", score: 0, goals: 0, assists: 0, saves: 0, shots: 0, damage: 0, is_mvp: false });
-                    }
-                    setPlayers(emptyPlayers);
-                    setMeName(null);
-                    setNotInGame(false);
-                    setPlayedAt(new Date().toISOString());
-                    setStep("review");
-                  }}
+                  onClick={startManualEntry}
                   className="gap-2"
                 >
                   <ClipboardList className="w-4 h-4" />
@@ -870,8 +918,45 @@ const LogGame = () => {
           </Card>
         )}
 
+        {step === "done" && saved && (
+          <MatchCard
+            result={result}
+            modeLabel={MODE_LABELS[gameMode] ?? gameMode}
+            typeLabel={gameType === "competitive" ? "Ranked" : gameType === "casual" ? "Casual" : "Tournament"}
+            players={players}
+            meName={saved.me}
+            mmr={mmr}
+            mmrChange={mmrChange}
+            contribution={saved.contribution}
+            teamSize={saved.teamSize}
+            onLogNext={resetForNextGame}
+            onDone={() => navigate("/dashboard")}
+          />
+        )}
+
         {step === "review" && (
           <>
+            {photoUrl && (
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen((o) => !o)}
+                  className="w-full flex items-center justify-between gap-3 px-4 h-11 text-sm"
+                  aria-expanded={photoOpen}
+                >
+                  <span className="font-medium">Your photo</span>
+                  <span className="text-muted-foreground text-xs">{photoOpen ? "Hide" : "Compare with stats"}</span>
+                </button>
+                <img
+                  src={photoUrl}
+                  alt="Uploaded scoreboard"
+                  onError={() => setPhotoUrl(null)}
+                  className={cn("w-full bg-background transition-[max-height] duration-300", photoOpen ? "max-h-[70vh] object-contain" : "max-h-28 object-cover object-top")}
+                  onClick={() => setPhotoOpen((o) => !o)}
+                />
+              </div>
+            )}
+
             {/* Game details — compact redesign:
                 ▸ Big WIN/LOSS toggle as the headline action
                 ▸ Mode + Type + Played-at as inline editable chips (popovers don't
@@ -1316,8 +1401,13 @@ const LogGame = () => {
               </Card>
             )}
 
-            {/* Save button — hidden while conflict card is shown */}
+            {/* Save button — hidden while conflict card is shown. Sticks above
+                the tab bar on mobile so it's reachable from anywhere in the form. */}
             {!conflictGame && (
+              <div
+                className="sticky z-30 -mx-4 px-4 py-3 bg-background border-t border-border md:static md:mx-0 md:px-0 md:py-0 md:border-0 md:bg-transparent"
+                style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 4rem)" }}
+              >
               <Button
                 onClick={() => handleSave()}
                 disabled={saving}
@@ -1333,10 +1423,11 @@ const LogGame = () => {
                 ) : (
                   <>
                     <Save className="w-4 h-4" />
-                    Save Game
+                    {needsMePick ? "Pick which player is you" : "Save game"}
                   </>
                 )}
               </Button>
+              </div>
             )}
 
             <Button
