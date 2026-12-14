@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Trophy } from "lucide-react";
@@ -15,9 +16,7 @@ const Leaderboard = () => {
 
   if (authLoading) return (
     <AppLayout>
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
+      <PageSkeleton />
     </AppLayout>
   );
 

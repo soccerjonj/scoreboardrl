@@ -1,5 +1,5 @@
 import { Home, PlusCircle, Users, User, Bell, BarChart2, Trophy, Zap, Settings } from "lucide-react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -21,14 +21,13 @@ const FRIEND_PROFILE_RE = /^\/profile\/.+/;
 
 const TopNav = () => {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { unreadCount } = useNotifications();
+    const { unreadCount } = useNotifications();
   const quota = useQuota();
   const [showUpgrade, setShowUpgrade] = useState(false);
 
   return (
     <>
-    <header className="hidden md:block sticky top-0 z-50 border-b border-border/50 bg-card/95 backdrop-blur-xl">
+    <header className="hidden md:block sticky top-0 z-50 border-b border-border bg-background">
       <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
         <NavLink to="/dashboard"><Logo size="md" /></NavLink>
 
@@ -38,30 +37,14 @@ const TopNav = () => {
             const active = isFriendProfilePage
               ? tab.to === "/friends"
               : location.pathname === tab.to;
-            const isFriendsTab = tab.to === "/friends";
 
             const className = cn(
               "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium transition-colors relative",
               active
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             );
 
-            if (isFriendsTab) {
-              return (
-                <button
-                  key={tab.to}
-                  onClick={() => {
-                    const saved = sessionStorage.getItem("lastFriendPath");
-                    navigate(saved || "/friends");
-                  }}
-                  className={className}
-                >
-                  <tab.icon className="w-4 h-4 shrink-0" />
-                  {tab.label}
-                </button>
-              );
-            }
 
             return (
               <NavLink
@@ -82,9 +65,9 @@ const TopNav = () => {
               variant="ghost"
               size="sm"
               onClick={() => setShowUpgrade(true)}
-              className="gap-1.5 text-muted-foreground hover:text-primary text-xs px-2.5"
+              className="gap-1.5 text-muted-foreground hover:text-foreground text-xs px-2.5"
             >
-              <Zap className="w-3.5 h-3.5" />
+              <Zap className="w-3.5 h-3.5 text-primary" />
               Go Pro
             </Button>
           )}
@@ -93,9 +76,10 @@ const TopNav = () => {
             className={cn(
               "relative flex items-center justify-center w-9 h-9 rounded-md transition-colors",
               location.pathname === "/notifications"
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             )}
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
           >
             <div className="relative">
               <Bell className="w-4 h-4" />
@@ -111,9 +95,10 @@ const TopNav = () => {
             className={cn(
               "relative flex items-center justify-center w-9 h-9 rounded-md transition-colors",
               location.pathname === "/settings"
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             )}
+            aria-label="Settings"
           >
             <Settings className="w-4 h-4" />
           </NavLink>

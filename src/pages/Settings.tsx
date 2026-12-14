@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate } from "react-router-dom";
 import { ExternalLink, LayoutList, Loader2, LogOut, Monitor, Zap } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
@@ -44,9 +45,7 @@ const Settings = () => {
   if (authLoading || loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -551,9 +552,7 @@ const FriendProfile = () => {
   if (authLoading || loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }

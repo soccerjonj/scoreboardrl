@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { format } from "date-fns";
 import {
@@ -956,7 +957,7 @@ const Stats = () => {
   }, [rangeFilteredGames, userTarget]);
 
   if (authLoading || loading) {
-    return <AppLayout><div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div></AppLayout>;
+    return <AppLayout><PageSkeleton /></AppLayout>;
   }
 
   if (!user) return null;

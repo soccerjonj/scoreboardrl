@@ -1,4 +1,5 @@
 import { useState } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { Bell, Check, CheckCheck, Loader2, X as XIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
@@ -32,9 +33,7 @@ const Notifications = () => {
   if (authLoading || loading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }

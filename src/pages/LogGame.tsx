@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import AppLayout from "@/components/layout/AppLayout";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
@@ -713,9 +714,7 @@ const LogGame = () => {
   if (authLoading) {
     return (
       <AppLayout>
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        <PageSkeleton />
       </AppLayout>
     );
   }

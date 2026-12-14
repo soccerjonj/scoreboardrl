@@ -1,5 +1,5 @@
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Bell, ArrowDown, Loader2, Settings } from "lucide-react";
 import BottomNav from "./BottomNav";
 import TopNav from "./TopNav";
@@ -7,6 +7,7 @@ import TournamentLiveBanner from "@/components/tournament/TournamentLiveBanner";
 import { useNotifications } from "@/hooks/useNotifications";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/ui/Logo";
+import PageSkeleton from "./PageSkeleton";
 
 const PULL_THRESHOLD = 72;
 
@@ -14,38 +15,36 @@ const MobileHeader = () => {
   const location = useLocation();
   const { unreadCount } = useNotifications();
 
+  const iconLink = (active: boolean) =>
+    cn(
+      "relative h-11 w-11 -mr-1 flex items-center justify-center rounded-md transition-colors active:scale-95",
+      active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+    );
+
   return (
     <header
-      className="md:hidden border-b border-border/50 bg-card/95"
-      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      className="md:hidden sticky top-0 z-40 border-b border-border bg-background"
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <div className="h-12 px-4 flex items-center justify-between">
-        <NavLink to="/dashboard"><Logo size="sm" /></NavLink>
-        <div className="flex items-center gap-1">
+        <NavLink to="/dashboard" aria-label="Home"><Logo size="sm" /></NavLink>
+        <div className="flex items-center">
           <NavLink
             to="/notifications"
-            className={cn(
-              "relative p-2 rounded-md transition-colors",
-              location.pathname === "/notifications"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            className={iconLink(location.pathname === "/notifications")}
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[14px] h-[14px] rounded-full bg-loss text-2xs font-bold text-white flex items-center justify-center px-0.5 leading-none">
+              <span className="absolute top-2 right-2 min-w-[16px] h-4 rounded-full bg-loss text-2xs font-semibold text-white flex items-center justify-center px-1 leading-none">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
           </NavLink>
           <NavLink
             to="/settings"
-            className={cn(
-              "p-2 rounded-md transition-colors",
-              location.pathname === "/settings"
-                ? "text-primary"
-                : "text-muted-foreground hover:text-foreground"
-            )}
+            aria-label="Settings"
+            className={iconLink(location.pathname === "/settings")}
           >
             <Settings className="w-5 h-5" />
           </NavLink>
@@ -55,15 +54,25 @@ const MobileHeader = () => {
   );
 };
 
-const AppLayout = ({ children }: { children: ReactNode }) => {
+/**
+ * Persistent app chrome, mounted once as a layout route so the header and
+ * tab bar don't unmount (and flash) on every navigation or lazy chunk load.
+ */
+export const AppShell = () => {
+  const location = useLocation();
   const [pullY, setPullY] = useState(0);
   const [releasing, setReleasing] = useState(false);
+  // Bumping this remounts the current page, which re-runs its data fetches
+  // without throwing away the JS bundle and auth session like a full reload.
+  const [refreshKey, setRefreshKey] = useState(0);
   const pullYRef = useRef(0);
   const touchStartY = useRef(0);
   const active = useRef(false);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
     if (window.scrollY > 0) return;
+    // Don't hijack drags inside sheets, dialogs or menus.
+    if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;
     touchStartY.current = e.touches[0].clientY;
     active.current = true;
   }, []);
@@ -71,7 +80,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
   const handleTouchMove = useCallback((e: TouchEvent) => {
     if (!active.current) return;
     const dy = e.touches[0].clientY - touchStartY.current;
-    if (dy > 0) {
+    if (dy > 0 && window.scrollY <= 0) {
       const clamped = Math.min(dy * 0.5, PULL_THRESHOLD + 20);
       pullYRef.current = clamped;
       setPullY(clamped);
@@ -83,7 +92,12 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
     active.current = false;
     if (pullYRef.current >= PULL_THRESHOLD) {
       setReleasing(true);
-      setTimeout(() => window.location.reload(), 400);
+      setRefreshKey((k) => k + 1);
+      setTimeout(() => {
+        setReleasing(false);
+        pullYRef.current = 0;
+        setPullY(0);
+      }, 600);
     } else {
       pullYRef.current = 0;
       setPullY(0);
@@ -101,17 +115,21 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
     };
   }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
+  // New page starts at the top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   const ready = pullY >= PULL_THRESHOLD;
   const progress = Math.min(pullY / PULL_THRESHOLD, 1);
   const showIndicator = pullY > 2 || releasing;
 
-  // Indicator emerges from just below the mobile header (48px + safe-area)
   const indicatorTop = releasing
     ? "calc(env(safe-area-inset-top, 0px) + 60px)"
     : `calc(env(safe-area-inset-top, 0px) + ${44 + pullY - 20}px)`;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       <TopNav />
       <MobileHeader />
       <TournamentLiveBanner />
@@ -119,14 +137,11 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
       {showIndicator && (
         <div
           className="md:hidden fixed left-0 right-0 z-50 pointer-events-none flex justify-center"
-          style={{
-            top: indicatorTop,
-            transition: releasing ? "top 0.2s ease" : "none",
-          }}
+          style={{ top: indicatorTop, transition: releasing ? "top 0.2s ease" : "none" }}
         >
-          <div className="w-8 h-8 rounded-full bg-card border border-border/50 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full bg-card border border-border flex items-center justify-center">
             {releasing ? (
-              <Loader2 className="w-4 h-4 text-primary animate-spin" />
+              <Loader2 className="w-4 h-4 text-foreground animate-spin" />
             ) : (
               <ArrowDown
                 className="w-4 h-4"
@@ -141,12 +156,23 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
         </div>
       )}
 
-      <main className="max-w-5xl mx-auto px-4 py-6 pb-28 md:pb-6">
-        {children}
+      <main
+        className="max-w-5xl mx-auto px-4 pt-5 md:pt-6 md:pb-8"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 6rem)" }}
+      >
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet key={refreshKey} />
+        </Suspense>
       </main>
       <BottomNav />
     </div>
   );
 };
+
+/**
+ * Pages still wrap themselves in <AppLayout>. The chrome now lives in
+ * AppShell, so this is a pass-through kept to avoid touching every page.
+ */
+const AppLayout = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 export default AppLayout;

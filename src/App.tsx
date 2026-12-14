@@ -1,11 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { AppShell } from "@/components/layout/AppLayout";
 
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Auth = lazy(() => import("./pages/Auth.tsx"));
@@ -26,36 +25,35 @@ const Tournaments = lazy(() => import("./pages/Tournaments.tsx"));
 
 const queryClient = new QueryClient();
 
-const RouteLoader = () => (
-  <div className="min-h-screen flex items-center justify-center">
-    <Loader2 className="w-8 h-8 animate-spin text-primary" />
-  </div>
-);
+// Routes outside the app shell (sign-in, onboarding) are small; a blank
+// frame avoids a spinner flash while their chunk loads.
+const RouteLoader = () => <div className="min-h-dvh bg-background" />;
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      <Sonner />
       <BrowserRouter>
         <AuthProvider>
           <Suspense fallback={<RouteLoader />}>
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/stats" element={<Stats />} />
-              <Route path="/log-game" element={<LogGame />} />
-              <Route path="/friends" element={<Friends />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/profile/:userId" element={<FriendProfile />} />
               <Route path="/squad" element={<Navigate to="/friends" replace />} />
-              <Route path="/squad/:id/compare" element={<SquadCompare />} />
-              <Route path="/leaderboard" element={<Leaderboard />} />
-              <Route path="/tournaments" element={<Tournaments />} />
+              <Route element={<AppShell />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/stats" element={<Stats />} />
+                <Route path="/log-game" element={<LogGame />} />
+                <Route path="/friends" element={<Friends />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/profile/:userId" element={<FriendProfile />} />
+                <Route path="/squad/:id/compare" element={<SquadCompare />} />
+                <Route path="/leaderboard" element={<Leaderboard />} />
+                <Route path="/tournaments" element={<Tournaments />} />
+                <Route path="/notifications" element={<Notifications />} />
+              </Route>
               <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/notifications" element={<Notifications />} />
               <Route path="/onboarding" element={<Onboarding />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import PageSkeleton from "@/components/layout/PageSkeleton";
 import { tierTextClass } from "@/lib/rankColors";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -632,7 +633,7 @@ const Profile = () => {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   if (authLoading || loading) {
-    return <AppLayout><div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div></AppLayout>;
+    return <AppLayout><PageSkeleton /></AppLayout>;
   }
   if (!user) return null;
 
