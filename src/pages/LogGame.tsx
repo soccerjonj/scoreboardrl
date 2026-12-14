@@ -207,6 +207,11 @@ const LogGame = () => {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [rlName, setRlName] = useState<string | null>(null);
+  // Which scoreboard row is the signed-in user. Auto-set when the parsed name
+  // matches their RL name; otherwise they pick it, so a misread name can't
+  // silently drop the game from their stats.
+  const [meName, setMeName] = useState<string | null>(null);
+  const [notInGame, setNotInGame] = useState(false);
   const [step, setStep] = useState<"upload" | "review">("upload");
   const [currentRank, setCurrentRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
   // Rank parsed directly from the scoreboard — more accurate than shiftRank inference
@@ -331,16 +336,34 @@ const LogGame = () => {
     }
 
     // Extract user's MMR from their player row
-    if (rlName) {
-      const userPlayer = data.players.find(
-        (p) => p.name.toLowerCase() === rlName.toLowerCase()
-      );
-      if (userPlayer) {
-        setMmr(userPlayer.mmr ?? null);
-        setMmrChange(userPlayer.mmr_change ?? null);
-      }
+    const userPlayer = rlName
+      ? data.players.find((p) => p.name.trim().toLowerCase() === rlName.trim().toLowerCase())
+      : undefined;
+    setMeName(userPlayer?.name ?? null);
+    setNotInGame(false);
+    if (userPlayer) {
+      setMmr(userPlayer.mmr ?? null);
+      setMmrChange(userPlayer.mmr_change ?? null);
     }
   };
+
+  const pickMe = (name: string) => {
+    setMeName(name);
+    setNotInGame(false);
+    const me = players.find((p) => p.name === name);
+    if (!me) return;
+    // The parser judged win/loss against a name it couldn't find, so re-derive it.
+    const forGoals = players.filter((p) => p.team === me.team).reduce((s, p) => s + p.goals, 0);
+    const againstGoals = players.filter((p) => p.team !== me.team).reduce((s, p) => s + p.goals, 0);
+    if (forGoals !== againstGoals) setResult(forGoals > againstGoals ? "win" : "loss");
+    setMmr(me.mmr ?? null);
+    setMmrChange(me.mmr_change ?? null);
+  };
+
+  const namedPlayers = players.filter((p) => p.name.trim());
+  const effectiveMe = notInGame ? null : (meName ?? rlName);
+  const meMatched = !!effectiveMe && players.some((p) => p.name.trim().toLowerCase() === effectiveMe.trim().toLowerCase());
+  const needsMePick = namedPlayers.length > 0 && !meMatched && !notInGame;
 
   const handleSave = async (override = false) => {
     if (!user) return;
@@ -348,34 +371,13 @@ const LogGame = () => {
       toast({ title: "No players", description: "Add player stats first.", variant: "destructive" });
       return;
     }
+    if (needsMePick) {
+      toast({ title: "Which one is you?", description: "Tap your name above the stats so this game counts for you." });
+      return;
+    }
 
     setSaving(true);
     try {
-      // Upload a compressed screenshot if available. This is only an
-      // audit/display copy, so a storage failure (e.g. the bucket hitting the
-      // free-tier 1 GB cap) must NOT block logging the game — we just save
-      // without it. The kill-switch lets us stop uploads from the dashboard.
-      let screenshotUrl: string | null = null;
-      if (imageFile && (await screenshotsEnabled())) {
-        try {
-          const blob = await compressImageForStorage(imageFile);
-          const ext = blob.type === "image/jpeg" ? "jpg" : (imageFile.name.split(".").pop() || "jpg");
-          const path = `${user.id}/${Date.now()}.${ext}`;
-          const { error: uploadErr } = await supabase.storage
-            .from("screenshots")
-            .upload(path, blob, { contentType: blob.type || "image/jpeg" });
-          if (uploadErr) throw uploadErr;
-          const { data: urlData } = supabase.storage.from("screenshots").getPublicUrl(path);
-          screenshotUrl = urlData.publicUrl;
-        } catch (e) {
-          console.warn("Screenshot upload skipped (continuing without it):", e);
-          toast({
-            title: "Saved without screenshot",
-            description: "Image storage is busy right now — your stats were still saved.",
-          });
-        }
-      }
-
       // ── Duplicate detection ────────────────────────────────────────────────
       // Look for a game with the same mode/type logged by any of our linked
       // players within a 10-minute window of now.
@@ -438,6 +440,39 @@ const LogGame = () => {
         }
       }
 
+      // Must return before any insert/upload, or a duplicate leaves behind an
+      // empty games row that still counts toward form/streaks.
+      if (duplicateCanonicalId) {
+        toast({ title: "Game already logged", description: "A teammate already logged this exact match, so nothing new was saved." });
+        navigate("/dashboard");
+        return;
+      }
+
+      // Upload a compressed screenshot if available. This is only an
+      // audit/display copy, so a storage failure (e.g. the bucket hitting the
+      // free-tier 1 GB cap) must NOT block logging the game — we just save
+      // without it. The kill-switch lets us stop uploads from the dashboard.
+      let screenshotUrl: string | null = null;
+      if (imageFile && (await screenshotsEnabled())) {
+        try {
+          const blob = await compressImageForStorage(imageFile);
+          const ext = blob.type === "image/jpeg" ? "jpg" : (imageFile.name.split(".").pop() || "jpg");
+          const path = `${user.id}/${Date.now()}.${ext}`;
+          const { error: uploadErr } = await supabase.storage
+            .from("screenshots")
+            .upload(path, blob, { contentType: blob.type || "image/jpeg" });
+          if (uploadErr) throw uploadErr;
+          const { data: urlData } = supabase.storage.from("screenshots").getPublicUrl(path);
+          screenshotUrl = urlData.publicUrl;
+        } catch (e) {
+          console.warn("Screenshot upload skipped (continuing without it):", e);
+          toast({
+            title: "Saved without screenshot",
+            description: "Image storage is busy right now — your stats were still saved.",
+          });
+        }
+      }
+
       // Create game
       const { data: game, error: gameErr } = await supabase
         .from("games")
@@ -475,13 +510,6 @@ const LogGame = () => {
         setConflictGame(null);
       }
 
-      // If this was a silent duplicate, we're done — no need to re-insert players
-      if (duplicateCanonicalId) {
-        toast({ title: "Game already logged", description: "This game was already logged by a teammate. Your upload has been linked." });
-        navigate("/dashboard");
-        return;
-      }
-
       // Look up connected users for auto-approval
       const { data: friends } = await supabase
         .from("friend_requests")
@@ -512,9 +540,11 @@ const LogGame = () => {
 
       // Insert game players
       const gamePlayers = players.map((p) => {
-        const matchedUserId =
-          playerNameToUserId.get(norm(p.name)) ??
-          (rlName && norm(p.name) === norm(rlName) ? user.id : null);
+        const isMeRow = !!effectiveMe && norm(p.name) === norm(effectiveMe);
+        const otherUserId = playerNameToUserId.get(norm(p.name));
+        const matchedUserId = isMeRow
+          ? user.id
+          : otherUserId && otherUserId !== user.id ? otherUserId : null;
         const isCurrentUser  = matchedUserId === user.id;
         const isFriend       = matchedUserId ? friendAutoApprove.has(matchedUserId) : false;
         const friendApproves = matchedUserId ? (friendAutoApprove.get(matchedUserId) ?? true) : false;
@@ -826,6 +856,8 @@ const LogGame = () => {
                       emptyPlayers.push({ name: "", team: "orange", score: 0, goals: 0, assists: 0, saves: 0, shots: 0, damage: 0, is_mvp: false });
                     }
                     setPlayers(emptyPlayers);
+                    setMeName(null);
+                    setNotInGame(false);
                     setPlayedAt(new Date().toISOString());
                     setStep("review");
                   }}
@@ -1100,6 +1132,43 @@ const LogGame = () => {
               </CardContent>
             </Card>
 
+            {needsMePick && (
+              <Card className="border-gold/50">
+                <CardContent className="pt-5 pb-4 space-y-3">
+                  <div>
+                    <p className="font-semibold">Which one is you?</p>
+                    <p className="text-sm text-muted-foreground">
+                      {rlName
+                        ? <>We couldn't find <span className="text-foreground font-medium">{rlName}</span> on this scoreboard. Tap your row so the game counts toward your stats.</>
+                        : "Tap your row so the game counts toward your stats."}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {namedPlayers.map((p) => (
+                      <button
+                        key={`${p.team}-${p.name}`}
+                        type="button"
+                        onClick={() => pickMe(p.name)}
+                        className={cn(
+                          "h-10 px-3.5 rounded-md border text-sm font-medium transition-colors active:scale-[0.97]",
+                          p.team === "blue" ? "border-team-blue/40 hover:bg-team-blue/10" : "border-team-orange/40 hover:bg-team-orange/10"
+                        )}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotInGame(true)}
+                    className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  >
+                    I'm not in this game
+                  </button>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Player stats */}
             <Card className="border-border/50 bg-card/80">
               <CardHeader>
@@ -1109,7 +1178,7 @@ const LogGame = () => {
                 <PlayerStatsEditor
                   players={players}
                   onChange={setPlayers}
-                  userRlName={rlName}
+                  userRlName={effectiveMe}
                   showDamage={gameMode === "dropshot_3v3"}
                 />
 

@@ -91,7 +91,7 @@ const Index = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password">Password</Label>
-                    <Link to="/auth" className="text-xs text-muted-foreground hover:text-primary">
+                    <Link to="/auth?mode=forgot" className="text-xs text-muted-foreground hover:text-primary">
                       Forgot?
                     </Link>
                   </div>
@@ -114,7 +114,7 @@ const Index = () => {
 
               <p className="text-sm text-muted-foreground text-center mt-6">
                 New here?{" "}
-                <Link to="/auth" className="text-primary hover:underline font-medium">
+                <Link to="/auth?mode=signup" className="text-primary hover:underline font-medium">
                   Create an account
                 </Link>
               </p>

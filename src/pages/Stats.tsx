@@ -56,7 +56,7 @@ type ChartDatum = {
   saves: number;
   shots: number;
   mvpRate: number;
-  carryScore: number;
+  carryScore: number | null;
   teammatePoints?: number | null;
   teammateGoals?: number | null;
   teammateAssists?: number | null;
@@ -757,7 +757,7 @@ const Stats = () => {
         data.push({
           label: `#${gameNum}`, fullLabel: `Game ${gameNum} · ${format(new Date(game.played_at), "MMM d, yyyy")}`,
           points: uScore, goals: uGoals, assists: uAssists, saves: uSaves, shots: uShots,
-          mvpRate: uGames ? (uMvp / uGames) * 100 : 0, carryScore: gTeamSize > 1 ? uContrib * gTeamSize : 0,
+          mvpRate: uGames ? (uMvp / uGames) * 100 : 0, carryScore: gTeamSize > 1 && uContrib > 0 ? uContrib * gTeamSize : null,
           teammatePoints: teammateRow ? safeNumber(teammateRow.score) : null,
           teammateGoals: teammateRow ? safeNumber(teammateRow.goals) : null,
           teammateAssists: teammateRow ? safeNumber(teammateRow.assists) : null,
@@ -814,7 +814,7 @@ const Stats = () => {
         data.push({
           label: format(date, "MMM d"), fullLabel: format(date, "MMM d, yyyy") + (count > 1 ? ` (${count} games)` : ""),
           points: dayUScore / dayUValid, goals: dayUGoals / dayUValid, assists: dayUAssists / dayUValid,
-          saves: dayUSaves / dayUValid, shots: dayUShots / dayUValid, carryScore: dayUNormCount > 0 ? dayUNormContrib / dayUNormCount : 0,
+          saves: dayUSaves / dayUValid, shots: dayUShots / dayUValid, carryScore: dayUNormCount > 0 ? dayUNormContrib / dayUNormCount : null,
           mvpRate: uGames ? (uMvp / uGames) * 100 : 0,
           teammatePoints: dayTValid > 0 ? dayTScore / dayTValid : null,
           teammateGoals: dayTValid > 0 ? dayTGoals / dayTValid : null,

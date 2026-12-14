@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "react-router-dom";
 import Logo from "@/components/ui/Logo";
+import { MailCheck } from "lucide-react";
 
 type AuthMode = "signin" | "signup" | "forgot";
+const MODES: AuthMode[] = ["signin", "signup", "forgot"];
 
 const Auth = () => {
-  const [mode, setMode] = useState<AuthMode>("signin");
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get("mode") as AuthMode | null;
+  const [mode, setMode] = useState<AuthMode>(requested && MODES.includes(requested) ? requested : "signin");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,10 +47,7 @@ const Auth = () => {
         navigate(profile?.rl_account_name ? "/dashboard" : "/onboarding");
       } else if (mode === "signup") {
         await signUp(email, password);
-        toast({
-          title: "Account created!",
-          description: "Check your email to verify your account, then sign in to complete your profile setup.",
-        });
+        setSentTo(email);
       } else {
         await resetPassword(email);
         toast({
@@ -99,6 +102,42 @@ const Auth = () => {
             </p>
           </Link>
 
+          {sentTo ? (
+            <Card>
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary">
+                  <MailCheck className="h-6 w-6" />
+                </div>
+                <CardTitle className="text-xl">Check your inbox</CardTitle>
+                <CardDescription>
+                  We sent a confirmation link to <span className="font-medium text-foreground">{sentTo}</span>. Tap it, then come back here to sign in.
+                </CardDescription>
+              </CardHeader>
+              <CardFooter className="flex flex-col gap-3 pt-4">
+                <Button
+                  className="w-full"
+                  onClick={() => { setSentTo(null); setMode("signin"); }}
+                >
+                  I've confirmed — sign in
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full"
+                  disabled={resending}
+                  onClick={async () => {
+                    setResending(true);
+                    const { error } = await supabase.auth.resend({ type: "signup", email: sentTo });
+                    setResending(false);
+                    toast(error
+                      ? { title: "Couldn't resend", description: error.message, variant: "destructive" }
+                      : { title: "Sent again", description: "It can take a minute — check spam too." });
+                  }}
+                >
+                  {resending ? "Resending…" : "Resend email"}
+                </Button>
+              </CardFooter>
+            </Card>
+          ) : (
           <Card className="border-border/50 bg-card/70 backdrop-blur-md shadow-2xl shadow-primary/5">
             <CardHeader className="text-center pb-4">
               <CardTitle className="text-2xl font-display">
@@ -197,6 +236,7 @@ const Auth = () => {
               </CardFooter>
             </form>
           </Card>
+          )}
 
           {/* Footer attribution */}
           <p className="text-center text-[10px] text-muted-foreground/60 tracking-wider uppercase">
