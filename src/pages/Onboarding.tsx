@@ -1,123 +1,123 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
-import { Loader2, ChevronRight } from "lucide-react";
+import AuthLayout from "@/components/auth/AuthLayout";
+import { AuthField, FormError, textLink } from "@/components/auth/AuthField";
+import { checkRlName, cleanRlName, hasRlName, MAX_RL_NAME, rlNameInUse, saveRlName } from "@/lib/rlName";
 
+/** The one thing we need beyond a login: the name to look for on scoreboards. */
 const Onboarding = () => {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading, signOut } = useAuth();
+  const userId = user?.id;
   const navigate = useNavigate();
-  const { toast } = useToast();
 
-  const [rlName, setRlName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<"checking" | "ask" | "done">("checking");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** The name we've already warned is in use; submitting it again accepts it. */
+  const [warnedName, setWarnedName] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/auth");
-  }, [user, authLoading, navigate]);
+    if (!userId) return;
+    let stale = false;
+    hasRlName(userId)
+      .catch(() => false)
+      .then((has) => { if (!stale) setStatus(has ? "done" : "ask"); });
+    return () => { stale = true; };
+  }, [userId]);
 
-  // If already onboarded, skip to dashboard
-  useEffect(() => {
-    if (!user) return;
-    supabase
-      .from("profiles")
-      .select("rl_account_name")
-      .eq("user_id", user.id)
-      .single()
-      .then(({ data }) => {
-        if (data?.rl_account_name) navigate("/dashboard");
-      });
-  }, [user, navigate]);
+  if (!loading && !user) return <Navigate to="/auth" replace />;
+  if (status === "done") return <Navigate to="/dashboard" replace />;
+  if (loading || status === "checking") return <div className="min-h-dvh bg-background" />;
 
-  const handleComplete = async () => {
-    if (!user) return;
-    if (!rlName.trim()) {
-      toast({ title: "RL name required", description: "Please enter your Rocket League username.", variant: "destructive" });
-      return;
-    }
-    setSaving(true);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || !userId) return;
+    const invalid = checkRlName(name);
+    setFieldError(invalid);
+    setError(null);
+    if (invalid) return inputRef.current?.focus();
+
+    const cleaned = cleanRlName(name);
+    setBusy(true);
     try {
-      // Use RL name as both the username and rl_account_name
-      const { error } = await supabase
-        .from("profiles")
-        .update({ username: rlName.trim(), rl_account_name: rlName.trim() })
-        .eq("user_id", user.id);
-      if (error) throw error;
-
-      toast({ title: "You're all set", description: "Snap the scoreboard from your last match to log your first game." });
-      navigate("/log-game");
-    } catch (err: any) {
-      toast({ title: "Failed to save", description: err.message, variant: "destructive" });
+      if (warnedName !== cleaned && (await rlNameInUse(cleaned, userId))) {
+        setWarnedName(cleaned);
+        return;
+      }
+      await saveRlName(userId, cleaned);
+      navigate("/dashboard", { replace: true });
+    } catch {
+      setError("We couldn't save that. Check your connection and try again.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  if (authLoading) {
-    return (
-      <div className="min-h-dvh bg-background" />
-    );
-  }
+  const preview = cleanRlName(name);
+  const warned = warnedName !== null && warnedName === preview;
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-6">
-        {/* Logo */}
-        <div className="text-center">
-          <span className="font-display text-3xl font-bold">
-            <span className="text-primary">Scoreboard</span>
-            <span className="text-secondary">RL</span>
-          </span>
-          <h2 className="text-xl font-display font-bold mt-3">One last thing</h2>
-          <p className="text-sm text-muted-foreground mt-1">What's your Rocket League username?</p>
-        </div>
-
-        <Card className="border-border/50 bg-card backdrop-blur-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-display">Your RL Username</CardTitle>
-            <CardDescription className="text-xs">
-              This is how teammates will find and recognize you in the app. It should match your in-game name exactly.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="rlName">Rocket League Username</Label>
-              <Input
-                id="rlName"
-                placeholder="e.g. Jstn"
-                value={rlName}
-                onChange={(e) => setRlName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") handleComplete(); }}
-                autoFocus
-              />
-              <p className="text-xs text-muted-foreground">
-                You can update this any time from your profile.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Button
-          onClick={handleComplete}
-          disabled={saving || !rlName.trim()}
-          variant="hero"
-          size="lg"
-          className="w-full gap-2"
-        >
-          {saving ? (
-            <><Loader2 className="w-4 h-4 animate-spin" />Saving...</>
-          ) : (
-            <>Go to Dashboard <ChevronRight className="w-4 h-4" /></>
-          )}
+    <AuthLayout
+      title="What's your in-game name?"
+      subtitle="We look for it on every scoreboard you snap, so your stats land on you. Teammates find you by it too."
+    >
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {error && <FormError>{error}</FormError>}
+        <AuthField
+          ref={inputRef}
+          id="rl-name"
+          name="rl-name"
+          label="Rocket League name"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          maxLength={MAX_RL_NAME}
+          autoFocus
+          required
+          value={name}
+          onChange={(e) => { setName(e.target.value); setFieldError(null); }}
+          hint="Type it exactly as the scoreboard shows it. You can change it later."
+          error={fieldError}
+        />
+        {warned && (
+          <p role="alert" className="rounded-md border border-border bg-secondary p-3 text-sm">
+            Another player here already uses <span className="font-medium">{preview}</span>. If it's your name in game, carry on:
+            your own games will still count for you.
+          </p>
+        )}
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+          {busy ? "Saving…" : warned ? "Use it anyway" : "Continue"}
         </Button>
+      </form>
+
+      <div aria-hidden className="mt-6 rounded-lg border border-border divide-y divide-border text-xs overflow-hidden select-none">
+        <Row name={preview || "Your name"} score={612} you />
+        <Row name="Teammate" score={348} />
       </div>
-    </div>
+      <p className="mt-2 text-xs text-muted-foreground">Other players can see your name and stats.</p>
+
+      <p className="mt-4 text-sm text-muted-foreground text-center">
+        <span className="break-all">{user?.email}</span>{" "}
+        <button type="button" className={textLink} onClick={() => signOut()}>Not you? Sign out</button>
+      </p>
+    </AuthLayout>
   );
 };
+
+/** One line of a scoreboard, showing what the name is matched against. */
+const Row = ({ name, score, you }: { name: string; score: number; you?: boolean }) => (
+  <div className={`flex items-center gap-2 px-3 h-9 ${you ? "bg-primary/[0.06]" : ""}`}>
+    <span className="w-1.5 h-1.5 rounded-full bg-team-blue shrink-0" />
+    <span className={`flex-1 min-w-0 truncate ${you ? "font-semibold" : "text-muted-foreground"}`}>{name}</span>
+    <span className="font-mono tabular-nums">{score}</span>
+  </div>
+);
 
 export default Onboarding;

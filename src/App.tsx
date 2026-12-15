@@ -4,7 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
-import { AppShell } from "@/components/layout/AppLayout";
+import RequireRlName from "@/components/auth/RequireRlName";
 
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Auth = lazy(() => import("./pages/Auth.tsx"));
@@ -41,7 +41,7 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               <Route path="/squad" element={<Navigate to="/friends?tab=squad" replace />} />
               <Route path="/leaderboard" element={<Navigate to="/friends?tab=leaderboard" replace />} />
-              <Route element={<AppShell />}>
+              <Route element={<RequireRlName />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/stats" element={<Stats />} />
                 <Route path="/games" element={<Games />} />

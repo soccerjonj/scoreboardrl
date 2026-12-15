@@ -273,7 +273,7 @@ const Dashboard = () => {
         {/* Greeting — the Log button lives in the tab bar on mobile */}
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Welcome back</p>
+            <p className="text-sm text-muted-foreground">{games.length === 0 ? "Welcome" : "Welcome back"}</p>
             <h1 className="text-2xl font-semibold tracking-tight truncate">{rlName ?? "Player"}</h1>
           </div>
           <Link to="/log-game" className="hidden md:block">
@@ -299,9 +299,9 @@ const Dashboard = () => {
                 </p>
               </div>
               <ol className="space-y-2 text-sm">
-                {["Take a photo of the post-match scoreboard", "Check the numbers and tap which player is you", "Save — that's it"].map((t, i) => (
+                {["Take a photo of the post-match scoreboard", "Check the numbers", "Save. That's it"].map((t, i) => (
                   <li key={t} className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-secondary border border-border flex items-center justify-center font-mono text-xs">{i + 1}</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-secondary border border-border flex items-center justify-center font-mono text-xs">{i + 1}</span>
                     {t}
                   </li>
                 ))}

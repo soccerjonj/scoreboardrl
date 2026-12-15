@@ -1,5 +1,40 @@
 import { supabase } from "@/integrations/supabase/client";
 
+/** `%` and `_` are LIKE wildcards; names with underscores must match literally. */
+export const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+/**
+ * Look up `profiles` rows by `rl_account_name` in a CASE-INSENSITIVE manner.
+ *
+ * The straightforward `.in("rl_account_name", names)` PostgREST filter does
+ * an EXACT match, so a profile with `rl_account_name = "FriendName"` never
+ * matched a scoreboard-parsed "friendname" (and vice versa). That silently
+ * left `game_players.user_id` NULL for the friend — which is why their
+ * gamertag wasn't clickable, the "played with a friend" icon never appeared,
+ * and the game never showed up on their profile.
+ *
+ * One small `ilike` round-trip per parsed name is cheap (max ~8 names per
+ * game, all indexable) and bullet-proof against casing differences.
+ */
+export async function lookupProfilesByPlayerNames(names: string[]) {
+  const cleaned = Array.from(
+    new Set(names.map((n) => n?.trim()).filter((n): n is string => !!n))
+  );
+  if (cleaned.length === 0) return [] as Array<{ user_id: string; rl_account_name: string | null }>;
+  const results = await Promise.all(
+    cleaned.map((name) =>
+      supabase
+        .from("profiles")
+        .select("user_id, rl_account_name")
+        .ilike("rl_account_name", escapeLike(name))
+        .limit(1)
+    )
+  );
+  return results
+    .flatMap((r) => r.data ?? [])
+    .filter((p): p is { user_id: string; rl_account_name: string | null } => !!p);
+}
+
 /**
  * Result of attempting to link a player_name to a ScoreboardRL account.
  *
@@ -41,16 +76,10 @@ export async function linkPlayersByName(
   const cleaned = Array.from(new Set(names.map((n) => n?.trim()).filter(Boolean))) as string[];
   if (cleaned.length === 0) return result;
 
-  // Look up profiles whose rl_account_name matches any of the names. The
-  // .in() call is case-sensitive; we tolerate that and additionally check
-  // case-insensitively against the result set client-side.
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("user_id, rl_account_name")
-    .in("rl_account_name", cleaned);
+  const profiles = await lookupProfilesByPlayerNames(cleaned);
 
   const nameToUserId = new Map<string, string>();
-  (profiles ?? []).forEach((p: any) => {
+  profiles.forEach((p) => {
     if (p.rl_account_name) nameToUserId.set(norm(p.rl_account_name), p.user_id);
   });
 

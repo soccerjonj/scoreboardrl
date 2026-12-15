@@ -58,7 +58,7 @@ export default defineConfig(() => ({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp}"],
         // Don't cache Supabase API calls — always fetch fresh
         navigateFallback: "index.html",
-        navigateFallbackDenylist: [/^\/api/, /^\/rest/, /^\/auth/],
+        navigateFallbackDenylist: [/^\/api/, /^\/rest/, /^\/auth\/v1/],
       },
     }),
   ],

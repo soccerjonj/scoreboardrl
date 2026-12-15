@@ -1,12 +1,16 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
+// Must load with the app, not with a lazy page: supabase-js clears the URL.
+import "@/lib/authLink";
 import { supabase } from "@/integrations/supabase/client";
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string) => Promise<void>;
+  /** Resolves to whether the new account still has to confirm its email. */
+  signUp: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
+  resendConfirmation: (email: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -36,12 +40,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signUp = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         emailRedirectTo: window.location.origin,
       },
+    });
+    if (error) throw error;
+    // For an email that already has an account Supabase reports success with no
+    // identities and sends nothing, which would leave people waiting on an inbox.
+    if (data.user && data.user.identities?.length === 0) {
+      throw Object.assign(new Error("User already registered"), { code: "user_already_exists" });
+    }
+    return { needsConfirmation: !data.session };
+  };
+
+  const resendConfirmation = async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: window.location.origin },
     });
     if (error) throw error;
   };
@@ -64,7 +83,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut, resetPassword }}>
+    <AuthContext.Provider value={{ user, session, loading, signUp, resendConfirmation, signIn, signOut, resetPassword }}>
       {children}
     </AuthContext.Provider>
   );

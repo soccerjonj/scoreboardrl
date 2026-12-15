@@ -3,6 +3,7 @@ import PageSkeleton from "@/components/layout/PageSkeleton";
 import { tierTextClass } from "@/lib/rankColors";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { cleanRlName } from "@/lib/rlName";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -584,7 +585,8 @@ const Profile = () => {
 
   // ── RL name confirm ────────────────────────────────────────────────────────
   const confirmRlNameEdit = () => {
-    setDraftRlName(rlNameDraft.trim());
+    // Clearing the name would stop every game matching, so keep the old one.
+    if (cleanRlName(rlNameDraft)) setDraftRlName(cleanRlName(rlNameDraft));
     setEditingRlName(false);
   };
 
