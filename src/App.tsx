@@ -9,6 +9,7 @@ import { AppShell } from "@/components/layout/AppLayout";
 const Index = lazy(() => import("./pages/Index.tsx"));
 const Auth = lazy(() => import("./pages/Auth.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
+const Games = lazy(() => import("./pages/Games.tsx"));
 const Stats = lazy(() => import("./pages/Stats.tsx"));
 const LogGame = lazy(() => import("./pages/LogGame.tsx"));
 const Friends = lazy(() => import("./pages/Friends.tsx"));
@@ -43,6 +44,7 @@ const App = () => (
               <Route element={<AppShell />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/stats" element={<Stats />} />
+                <Route path="/games" element={<Games />} />
                 <Route path="/log-game" element={<LogGame />} />
                 <Route path="/friends" element={<Friends />} />
                 <Route path="/profile" element={<Profile />} />

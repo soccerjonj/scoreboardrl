@@ -631,7 +631,7 @@ const FriendProfile = () => {
         <PerformanceChart points={chartData.points} activeModes={chartData.activeModes} />
 
         {/* Activity Feed */}
-        <ActivityFeed games={activityGames} currentUserId={userId} viewerFriendIds={viewerFriendIds} />
+        <ActivityFeed games={activityGames} currentUserId={userId} viewerFriendIds={viewerFriendIds} subjectLabel={displayName} />
 
         {/* Tournament Trophy Shelf */}
         <RecentTournaments tournaments={recentTournaments} profileUserId={userId} isOwnProfile={false} />

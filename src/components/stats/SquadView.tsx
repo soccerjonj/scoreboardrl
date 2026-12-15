@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import GameSheet from "@/components/game/GameSheet";
+import { averagesByMode, type GGame } from "@/lib/gameView";
 import { format } from "date-fns";
-import { ArrowLeftRight, Check, Crown, Eye, EyeOff, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, Crown, Eye, EyeOff, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
@@ -24,6 +26,15 @@ type Props = {
   /** Teammate ids the user has hidden from Squad. Hidden people count as randoms. */
   hidden?: string[];
   onHiddenChange?: (ids: string[]) => void;
+  /** Lets "Recent games together" open the shared game detail sheet. */
+  games?: GameContext;
+};
+
+export type GameContext = {
+  subject: PlayerMatchTarget;
+  rlName: string | null;
+  onGameChange?: (g: GGame) => void;
+  onGameRemoved?: (id: string) => void;
 };
 
 const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = [
@@ -35,7 +46,7 @@ const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = 
   { key: "mvpRate", label: "MVP", digits: 0 },
 ];
 
-export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll, hidden = [], onHiddenChange }: Props) {
+export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll, hidden = [], onHiddenChange, games }: Props) {
   const [managing, setManaging] = useState(false);
   // People you've teamed with (friends, plus regulars who aren't friends yet),
   // found from every game so nobody vanishes just because of the filters.
@@ -141,7 +152,7 @@ export default function SquadView({ rows, everyRows, friends, selected, onSelect
               The filters hide some of your games together. <span className="text-primary">Show all time, every mode</span>
             </button>
           )}
-          <SquadDetail rows={rows} members={members} />
+          <SquadDetail rows={rows} members={members} everyRows={everyRows} games={games} />
         </>
       )}
     </div>
@@ -233,7 +244,9 @@ function ManageSheet({ open, onOpenChange, people, hidden, onChange }: {
   );
 }
 
-function SquadDetail({ rows, members: friends }: { rows: Row[]; members: Teammate[] }) {
+function SquadDetail({ rows, members: friends, everyRows, games }: { rows: Row[]; members: Teammate[]; everyRows: Row[]; games?: GameContext }) {
+  const [openGame, setOpenGame] = useState<number | null>(null);
+  const [recentCount, setRecentCount] = useState(8);
   const members: SquadMember[] = useMemo(() => friends.map((f) => ({ key: f.id, target: f.target })), [friends]);
   const names = useMemo(() => Object.fromEntries(friends.map((f) => [f.id, f.label])), [friends]);
   const keys = ["me", ...members.map((m) => m.key)];
@@ -247,6 +260,12 @@ function SquadDetail({ rows, members: friends }: { rows: Row[]; members: Teammat
   const conds = useMemo(() => squadConditions(sRows, members, names), [sRows, members, names]);
   const trio = members.length === 2;
   const need = 5;
+  const recent = useMemo(() => [...sRows].reverse(), [sRows]);
+  const recentGames = useMemo(() => recent.map((r) => r.game as unknown as GGame), [recent]);
+  const averages = useMemo(
+    () => (games ? averagesByMode(everyRows.map((r) => r.game as unknown as GGame), games.subject) : {}),
+    [everyRows, games]
+  );
 
   if (sRows.length < need) {
     return (
@@ -432,11 +451,16 @@ function SquadDetail({ rows, members: friends }: { rows: Row[]; members: Teammat
       {/* Recent games */}
       <Section title="Recent games together">
         <div className="space-y-1">
-          {[...sRows].reverse().slice(0, 8).map((r) => {
+          {recent.slice(0, recentCount).map((r, gi) => {
             const lines = keys.map((k) => ({ k, line: memberLine(r, k === "me" ? "me" : members.find((m) => m.key === k)!) }));
             const top = lines.reduce((a, b) => ((b.line?.score ?? 0) > (a.line?.score ?? 0) ? b : a));
             return (
-              <div key={r.game.id} className={cn("flex items-center gap-3 border-l-[3px] bg-card px-3 py-2 text-xs", r.win ? "border-win" : "border-loss")}>
+              <button
+                key={r.game.id}
+                onClick={() => setOpenGame(gi)}
+                disabled={!games}
+                className={cn("flex w-full items-center gap-3 rounded-r-lg border-l-[3px] bg-card px-3 py-2.5 text-left text-xs transition-colors enabled:hover:bg-secondary/60", r.win ? "border-win" : "border-loss")}
+              >
                 <div className="w-14 shrink-0">
                   <div className="font-mono">{r.goalsFor}–{r.goalsAgainst}</div>
                   <div className="text-2xs text-subtle">{format(r.at, "MMM d")}</div>
@@ -451,11 +475,29 @@ function SquadDetail({ rows, members: friends }: { rows: Row[]; members: Teammat
                     </span>
                   ))}
                 </div>
-              </div>
+                {games && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-subtle" aria-hidden />}
+              </button>
             );
           })}
         </div>
+        {recent.length > recentCount && (
+          <button onClick={() => setRecentCount((n) => n + 10)} className="mt-2 h-10 w-full rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground">
+            Show more ({recent.length - recentCount} left)
+          </button>
+        )}
       </Section>
+      {games && (
+        <GameSheet
+          games={recentGames}
+          index={openGame}
+          onIndexChange={setOpenGame}
+          subject={games.subject}
+          averages={averages}
+          rlName={games.rlName}
+          onGameChange={games.onGameChange}
+          onGameRemoved={games.onGameRemoved}
+        />
+      )}
     </div>
   );
 }

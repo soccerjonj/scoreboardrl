@@ -1,0 +1,45 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { buildTarget } from "@/lib/playerMatch";
+import type { GGame } from "@/lib/gameView";
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-me" }, loading: false }) }));
+import GameList from "./GameList";
+
+const pl = (id: string, name: string, team: string, uid: string | null, goals: number) => ({
+  id, user_id: uid, player_name: name, team, score: goals * 200 + 100, goals, assists: 1, saves: 2, shots: 3, is_mvp: goals > 1, contribution_score: 0.6,
+});
+const game = (id: string, at: string): GGame => ({
+  id, played_at: at, game_mode: "2v2", game_type: "competitive", result: "win", created_by: "u-me",
+  game_players: [pl(`${id}1`, "Me", "blue", "u-me", 2), pl(`${id}2`, "Kai", "blue", "u-kai", 1), pl(`${id}3`, "Opp1", "orange", null, 1), pl(`${id}4`, "Opp2", "orange", null, 0)],
+});
+
+describe("GameList", () => {
+  const games = [game("a", "2026-12-10T20:30:00"), game("b", "2026-12-10T20:20:00"), game("c", "2026-12-10T20:10:00")];
+  const setup = (props = {}) => render(
+    <MemoryRouter><GameList games={games} subject={buildTarget("u-me", ["Me"])} {...props} /></MemoryRouter>
+  );
+
+  it("opens the detail sheet from a row and steps to the next game", () => {
+    setup();
+    fireEvent.click(screen.getAllByRole("button", { name: /^Win 3 to 1/ })[0]);
+    expect(screen.getByText("vs your average")).toBeInTheDocument();
+    expect(screen.getByText("Kai").closest("a")).toHaveAttribute("href", "/profile/u-kai");
+    expect(screen.getByRole("button", { name: "Newer game" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Older game" }));
+    expect(screen.getByRole("button", { name: "Newer game" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Edit/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete game" })).toBeInTheDocument();
+  });
+
+  it("asks before deleting, and hides edit and delete when read-only", () => {
+    const { unmount } = setup({ openGameId: "b" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete game" }));
+    expect(screen.getByText(/can't be undone/)).toBeInTheDocument();
+    unmount();
+    setup({ openGameId: "b", readOnly: true });
+    expect(screen.queryByRole("button", { name: "Delete game" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,169 @@
+/**
+ * One view model for a logged game, used by every game list and the game
+ * detail sheet. Pages fetch games in slightly different shapes; anything that
+ * matches `GGame` (Supabase rows with `game_players`, or a converted profile
+ * activity game) renders the same way everywhere.
+ */
+import { differenceInCalendarDays, format } from "date-fns";
+import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
+import { getGameCategory, EXTRA_MODE_LABELS, type GameCategory } from "@/lib/gameModes";
+import { SESSION_GAP_MS } from "@/lib/session";
+
+export type GPlayer = {
+  id?: string;
+  user_id: string | null;
+  player_name: string;
+  team: string | null;
+  score: number;
+  goals: number;
+  assists: number;
+  saves: number;
+  shots: number;
+  is_mvp: boolean;
+  contribution_score?: number | null;
+  mmr?: number | null;
+  mmr_change?: number | null;
+};
+
+export type GGame = {
+  id: string;
+  played_at: string;
+  game_mode: string;
+  game_type: string;
+  tournament_type?: string | null;
+  result: string;
+  created_by?: string | null;
+  division_change?: string | null;
+  screenshot_url?: string | null;
+  tournament_games?: Array<{ tournament_id: string }> | null;
+  game_players: GPlayer[];
+};
+
+export type GameView = {
+  game: GGame;
+  me: GPlayer | null;
+  myTeam: string;
+  oppTeam: string;
+  mates: GPlayer[];
+  opps: GPlayer[];
+  win: boolean;
+  goalsFor: number;
+  goalsAgainst: number;
+  teamSize: number;
+  modeLabel: string;
+  category: GameCategory;
+  mmrChange: number | null;
+  tournamentId: string | null;
+};
+
+const MODE_LABEL: Record<string, string> = { "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4" };
+
+export function modeLabelOf(g: Pick<GGame, "game_mode" | "game_type" | "tournament_type">): string {
+  const cat = getGameCategory(g);
+  const base = MODE_LABEL[g.game_mode] ?? EXTRA_MODE_LABELS[g.game_mode as keyof typeof EXTRA_MODE_LABELS] ?? g.game_mode;
+  if (cat === "tournament" || cat === "special_tournament") return `${base} tournament`;
+  if (cat === "casual") return `${base} casual`;
+  if (cat === "competitive") return `${base} ranked`;
+  return base;
+}
+
+export function viewGame(game: GGame, subject: PlayerMatchTarget): GameView {
+  const players = game.game_players ?? [];
+  const me = players.find((p) => matchesTarget(p, subject)) ?? null;
+  const myTeam = me?.team ?? "blue";
+  const oppTeam = myTeam === "blue" ? "orange" : "blue";
+  const byScore = (a: GPlayer, b: GPlayer) => b.score - a.score;
+  const mates = players.filter((p) => p !== me && (p.team ?? "blue") === myTeam).sort(byScore);
+  const opps = players.filter((p) => (p.team ?? "blue") === oppTeam).sort(byScore);
+  const sum = (ps: GPlayer[]) => ps.reduce((a, p) => a + (p.goals ?? 0), 0);
+  const mode = game.game_mode;
+  return {
+    game,
+    me,
+    myTeam,
+    oppTeam,
+    mates,
+    opps,
+    win: game.result === "win",
+    goalsFor: (me?.goals ?? 0) + sum(mates),
+    goalsAgainst: sum(opps),
+    teamSize: mode === "1v1" ? 1 : mode === "2v2" || mode.endsWith("_2v2") ? 2 : mode === "4v4" ? 4 : 3,
+    modeLabel: modeLabelOf(game),
+    category: getGameCategory(game),
+    mmrChange: me?.mmr_change ?? null,
+    tournamentId: game.tournament_games?.[0]?.tournament_id ?? null,
+  };
+}
+
+export type SessionGroup = { key: string; label: string; games: GGame[]; wins: number; losses: number; mmr: number | null };
+
+/** Friendly label for the day a session started. */
+export function dayLabel(at: Date, now = new Date()): string {
+  const days = differenceInCalendarDays(now, at);
+  if (days === 0) return at.getHours() >= 17 ? "Tonight" : "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return format(at, "EEEE");
+  return format(at, at.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
+}
+
+/** Group newest-first games into play sessions (gaps of 3h or more split them). */
+export function groupSessions(games: GGame[], subject: PlayerMatchTarget, now = new Date()): SessionGroup[] {
+  const groups: SessionGroup[] = [];
+  let prev: number | null = null;
+  for (const g of games) {
+    const at = new Date(g.played_at).getTime();
+    if (prev === null || prev - at > SESSION_GAP_MS) {
+      groups.push({ key: g.id, label: "", games: [], wins: 0, losses: 0, mmr: null });
+    }
+    const s = groups[groups.length - 1];
+    s.games.push(g);
+    if (g.result === "win") s.wins++;
+    else if (g.result === "loss") s.losses++;
+    const ch = viewGame(g, subject).mmrChange;
+    if (ch != null) s.mmr = (s.mmr ?? 0) + ch;
+    prev = at;
+  }
+  // Label by when the session started (its oldest game). Repeat labels get a time.
+  const seen = new Map<string, number>();
+  for (const s of groups) {
+    const start = new Date(s.games[s.games.length - 1].played_at);
+    const base = dayLabel(start, now);
+    seen.set(base, (seen.get(base) ?? 0) + 1);
+    s.label = base;
+  }
+  for (const s of groups) {
+    if ((seen.get(s.label) ?? 0) > 1) s.label = `${s.label}, ${format(new Date(s.games[s.games.length - 1].played_at), "h:mmaaa")}`;
+  }
+  return groups;
+}
+
+export type StatAverages = { score: number; goals: number; assists: number; saves: number; shots: number; games: number };
+
+/** The subject's per-game averages, by game mode. */
+export function averagesByMode(games: GGame[], subject: PlayerMatchTarget): Record<string, StatAverages> {
+  const acc: Record<string, StatAverages> = {};
+  for (const g of games) {
+    const me = g.game_players?.find((p) => matchesTarget(p, subject));
+    if (!me) continue;
+    const a = (acc[g.game_mode] ??= { score: 0, goals: 0, assists: 0, saves: 0, shots: 0, games: 0 });
+    a.score += me.score; a.goals += me.goals; a.assists += me.assists; a.saves += me.saves; a.shots += me.shots; a.games++;
+  }
+  for (const a of Object.values(acc)) {
+    a.score /= a.games; a.goals /= a.games; a.assists /= a.games; a.saves /= a.games; a.shots /= a.games;
+  }
+  return acc;
+}
+
+/** Ids of games holding an all-time best (score, goals, assists or saves) for the subject. */
+export function personalBestIds(games: GGame[], subject: PlayerMatchTarget, minGames = 10): Set<string> {
+  const ids = new Set<string>();
+  const mine = games
+    .map((g) => ({ g, me: g.game_players?.find((p) => matchesTarget(p, subject)) }))
+    .filter((x): x is { g: GGame; me: GPlayer } => !!x.me);
+  if (mine.length < minGames) return ids;
+  for (const k of ["score", "goals", "assists", "saves"] as const) {
+    const best = mine.reduce((a, b) => (b.me[k] > a.me[k] ? b : a));
+    if (best.me[k] > 0) ids.add(best.g.id);
+  }
+  return ids;
+}

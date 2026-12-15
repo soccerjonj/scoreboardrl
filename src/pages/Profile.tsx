@@ -704,7 +704,7 @@ const Profile = () => {
           <PerformanceChart points={chartData.points} activeModes={chartData.activeModes} />
 
           {/* Activity Feed */}
-          <ActivityFeed games={activityGames} currentUserId={user.id} viewerFriendIds={viewerFriendIds} />
+          <ActivityFeed games={activityGames} currentUserId={user.id} viewerFriendIds={viewerFriendIds} seeAllHref="/games" />
 
           {/* Recent tournament runs */}
           <RecentTournaments tournaments={recentTournaments} profileUserId={user.id} isOwnProfile={true} />

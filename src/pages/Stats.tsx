@@ -11,6 +11,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { isStandardGame } from "@/lib/gameModes";
 import { buildTarget } from "@/lib/playerMatch";
 import { toRows, type EGame } from "@/lib/statsEngine";
+import { fetchUserGames } from "@/lib/fetchGames";
+import type { GGame } from "@/lib/gameView";
 import MeView from "@/components/stats/MeView";
 import SquadView, { type SquadFriend } from "@/components/stats/SquadView";
 import RecordsView from "@/components/stats/RecordsView";
@@ -93,18 +95,12 @@ const Stats = () => {
     (async () => {
       setLoading(true);
       try {
-        const [profileRes, friendsRes, mineRes] = await Promise.all([
+        const [profileRes, friendsRes, loaded] = await Promise.all([
           supabase.from("profiles").select("rl_account_name").eq("user_id", user.id).single(),
           supabase.from("friend_requests").select("sender_id, receiver_id").eq("status", "accepted").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`),
-          supabase.from("game_players").select("game_id").eq("user_id", user.id),
+          fetchUserGames<GameRow & GGame>(user.id, 2000),
         ]);
         if (profileRes.error) throw profileRes.error;
-        const ids = Array.from(new Set((mineRes.data ?? []).map((r) => r.game_id)));
-        const cols = "id, played_at, game_mode, game_type, tournament_type, result, game_players (user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, mmr, mmr_change)";
-        const q = supabase.from("games").select(cols);
-        const gamesRes = await (ids.length ? q.or(`created_by.eq.${user.id},id.in.(${ids.join(",")})`) : q.eq("created_by", user.id))
-          .order("played_at", { ascending: true });
-        if (gamesRes.error) throw gamesRes.error;
 
         const friendIds = (friendsRes.data ?? []).map((r) => (r.sender_id === user.id ? r.receiver_id : r.sender_id)).filter(Boolean);
         const fp = friendIds.length
@@ -112,7 +108,7 @@ const Stats = () => {
           : [];
         setRlName(profileRes.data?.rl_account_name ?? null);
         setFriends(fp);
-        setGames((gamesRes.data ?? []) as unknown as GameRow[]);
+        setGames(loaded.reverse()); // stats engine wants oldest first
       } catch (err) {
         toast({ title: "Couldn't load stats", description: (err as Error).message, variant: "destructive" });
       } finally {
@@ -212,6 +208,12 @@ const Stats = () => {
           onShowAll={range === "all" && playlist === "any" ? undefined : () => { setRange("all"); setPlaylist("any"); }}
           hidden={hidden}
           onHiddenChange={saveHidden}
+          games={{
+            subject: me,
+            rlName,
+            onGameChange: (g) => setGames((prev) => prev.map((x) => (x.id === g.id ? (g as unknown as GameRow) : x))),
+            onGameRemoved: (id) => setGames((prev) => prev.filter((x) => x.id !== id)),
+          }}
         />
       )}
       {tab === "records" && <RecordsView rows={rows} />}

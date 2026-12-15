@@ -1,0 +1,110 @@
+import { useEffect, useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
+import type { PlayerMatchTarget } from "@/lib/playerMatch";
+import {
+  averagesByMode, groupSessions, personalBestIds, viewGame,
+  type GGame, type GPlayer, type StatAverages,
+} from "@/lib/gameView";
+import GameRow from "./GameRow";
+import GameSheet from "./GameSheet";
+
+type Props = {
+  /** Newest first. */
+  games: GGame[];
+  subject: PlayerMatchTarget;
+  subjectLabel?: string;
+  /** How many games to show (the sheet can still step through all of them). */
+  limit?: number;
+  /** Group rows under session headers with record and MMR. */
+  grouped?: boolean;
+  colorOf?: (p: GPlayer) => string | null;
+  /** Games used for "vs your average" and PB tags; defaults to `games`. */
+  history?: GGame[];
+  averages?: Record<string, StatAverages>;
+  readOnly?: boolean;
+  rlName?: string | null;
+  onGameChange?: (g: GGame) => void;
+  onGameRemoved?: (id: string) => void;
+  /** Open this game's sheet once it's in the list (deep links from notifications). */
+  openGameId?: string | null;
+  empty?: React.ReactNode;
+};
+
+export default function GameList({
+  games, subject, subjectLabel, limit, grouped = true, colorOf, history, averages, readOnly, rlName,
+  onGameChange, onGameRemoved, openGameId, empty,
+}: Props) {
+  const [open, setOpen] = useState<number | null>(null);
+  const shown = useMemo(() => (limit ? games.slice(0, limit) : games), [games, limit]);
+  const avg = useMemo(() => averages ?? averagesByMode(history ?? games, subject), [averages, history, games, subject]);
+  const pbs = useMemo(() => personalBestIds(history ?? games, subject), [history, games, subject]);
+  // Session headers always describe the whole session, even when the limit
+  // cuts its rows short.
+  const sessions = useMemo(() => {
+    if (!grouped) return null;
+    let budget = limit ?? Infinity;
+    const out = [];
+    for (const s of groupSessions(games, subject)) {
+      if (budget <= 0) break;
+      out.push({ ...s, visible: s.games.slice(0, budget) });
+      budget -= s.games.length;
+    }
+    return out;
+  }, [grouped, games, limit, subject]);
+
+  useEffect(() => {
+    if (!openGameId) return;
+    const i = games.findIndex((g) => g.id === openGameId);
+    if (i >= 0) setOpen(i);
+  }, [openGameId, games]);
+
+  if (!games.length) return <>{empty ?? null}</>;
+
+  const row = (g: GGame) => (
+    <GameRow
+      key={g.id}
+      view={viewGame(g, subject)}
+      colorOf={colorOf}
+      isPB={pbs.has(g.id)}
+      onClick={() => setOpen(games.indexOf(g))}
+      showDate={!grouped}
+    />
+  );
+
+  return (
+    <>
+      {sessions ? (
+        <div className="space-y-4">
+          {sessions.map((s) => (
+            <div key={s.key} className="space-y-1">
+              <div className="flex items-baseline justify-between px-0.5 pb-0.5">
+                <span className="text-sm font-medium">{s.label}</span>
+                <span className="text-2xs text-muted-foreground">
+                  <span className={cn("font-mono", s.wins >= s.losses ? "text-win" : "text-loss")}>{s.wins}–{s.losses}</span>
+                  {s.mmr != null && s.mmr !== 0 && (
+                    <> · <span className={cn("font-mono", s.mmr > 0 ? "text-win" : "text-loss")}>{s.mmr > 0 ? "+" : "−"}{Math.abs(s.mmr)}</span></>
+                  )}
+                </span>
+              </div>
+              {s.visible.map(row)}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-1">{shown.map(row)}</div>
+      )}
+      <GameSheet
+        games={games}
+        index={open}
+        onIndexChange={setOpen}
+        subject={subject}
+        subjectLabel={subjectLabel}
+        averages={avg}
+        readOnly={readOnly}
+        rlName={rlName}
+        onGameChange={onGameChange}
+        onGameRemoved={onGameRemoved}
+      />
+    </>
+  );
+}
