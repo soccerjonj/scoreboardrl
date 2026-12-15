@@ -5,7 +5,7 @@
 -- app still labelled everything "Season 22" and the "this season" window
 -- started in March. Patch-day start times are 9am PT.
 --
---   Season 23  2026-06-10 16:00 UTC
+--   Season 23  2026-06-10 17:00 UTC
 --   Season 24  2026-09-23 16:00 UTC  (v2.76)
 --   Season 25  2026-12-14 17:00 UTC  (v2.80, Rocket Pass ends 2027-03-18)
 --
@@ -19,7 +19,7 @@
 UPDATE public.seasons SET is_current = false WHERE is_current = true;
 
 INSERT INTO public.seasons (number, name, starts_at, ends_at, is_current) VALUES
-  (23, 'Season 23', '2026-06-10 16:00:00+00', '2026-09-23 16:00:00+00', false),
+  (23, 'Season 23', '2026-06-10 17:00:00+00', '2026-09-23 16:00:00+00', false),
   (24, 'Season 24', '2026-09-23 16:00:00+00', '2026-12-14 17:00:00+00', false),
   (25, 'Season 25', '2026-12-14 17:00:00+00', NULL, true)
 ON CONFLICT (number) DO UPDATE
