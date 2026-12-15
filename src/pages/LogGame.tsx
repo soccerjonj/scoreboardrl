@@ -461,7 +461,7 @@ const LogGame = () => {
       // Skip this check when the user has explicitly chosen "Use my version".
       const norm = (v: string) => v.trim().toLowerCase();
       const playerNames   = players.map((p) => p.name);
-      const linkedProfiles = await lookupProfilesByPlayerNames(playerNames);
+      const linkedProfiles = await lookupProfilesByPlayerNames(playerNames, user.id);
 
       const nameToUserId = new Map<string, string>();
       linkedProfiles.forEach((p) => {
@@ -584,7 +584,7 @@ const LogGame = () => {
         friendAutoApprove.set(otherId, true);
       });
 
-      const profiles = await lookupProfilesByPlayerNames(players.map((p) => p.name));
+      const profiles = linkedProfiles;
 
       const playerNameToUserId = new Map<string, string>();
       profiles.forEach((p) => {

@@ -3,36 +3,46 @@ import { supabase } from "@/integrations/supabase/client";
 /** `%` and `_` are LIKE wildcards; names with underscores must match literally. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
+type NamedProfile = { user_id: string; rl_account_name: string | null };
+
 /**
- * Look up `profiles` rows by `rl_account_name` in a CASE-INSENSITIVE manner.
+ * Find the accounts behind the names on a scoreboard, ignoring case (names read
+ * from a photo often differ in it).
  *
- * The straightforward `.in("rl_account_name", names)` PostgREST filter does
- * an EXACT match, so a profile with `rl_account_name = "FriendName"` never
- * matched a scoreboard-parsed "friendname" (and vice versa). That silently
- * left `game_players.user_id` NULL for the friend — which is why their
- * gamertag wasn't clickable, the "played with a friend" icon never appeared,
- * and the game never showed up on their profile.
- *
- * One small `ilike` round-trip per parsed name is cheap (max ~8 names per
- * game, all indexable) and bullet-proof against casing differences.
+ * In-game names aren't unique or verified, so anyone can sign up with a
+ * friend's. You and your friends always win a match; otherwise a name is only
+ * linked when exactly one account uses it.
  */
-export async function lookupProfilesByPlayerNames(names: string[]) {
-  const cleaned = Array.from(
-    new Set(names.map((n) => n?.trim()).filter((n): n is string => !!n))
-  );
-  if (cleaned.length === 0) return [] as Array<{ user_id: string; rl_account_name: string | null }>;
-  const results = await Promise.all(
-    cleaned.map((name) =>
-      supabase
+export async function lookupProfilesByPlayerNames(names: string[], actorId: string): Promise<NamedProfile[]> {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const wanted = new Map(names.filter((n) => n?.trim()).map((n) => [norm(n), n.trim()]));
+  if (wanted.size === 0) return [];
+
+  const { data: friendRows } = await supabase
+    .from("friend_requests")
+    .select("sender_id, receiver_id")
+    .eq("status", "accepted")
+    .or(`sender_id.eq.${actorId},receiver_id.eq.${actorId}`);
+  const known = [actorId, ...(friendRows ?? []).map((r) => (r.sender_id === actorId ? r.receiver_id : r.sender_id))];
+  const { data: knownProfiles } = await supabase.from("profiles").select("user_id, rl_account_name").in("user_id", known);
+
+  const found = new Map<string, NamedProfile>();
+  for (const p of (knownProfiles ?? []) as NamedProfile[]) {
+    const key = norm(p.rl_account_name ?? "");
+    if (wanted.has(key) && (!found.has(key) || p.user_id === actorId)) found.set(key, p);
+  }
+
+  await Promise.all(
+    [...wanted].filter(([key]) => !found.has(key)).map(async ([key, name]) => {
+      const { data } = await supabase
         .from("profiles")
         .select("user_id, rl_account_name")
         .ilike("rl_account_name", escapeLike(name))
-        .limit(1)
-    )
+        .limit(2);
+      if (data?.length === 1) found.set(key, data[0]);
+    })
   );
-  return results
-    .flatMap((r) => r.data ?? [])
-    .filter((p): p is { user_id: string; rl_account_name: string | null } => !!p);
+  return [...found.values()];
 }
 
 /**
@@ -76,7 +86,7 @@ export async function linkPlayersByName(
   const cleaned = Array.from(new Set(names.map((n) => n?.trim()).filter(Boolean))) as string[];
   if (cleaned.length === 0) return result;
 
-  const profiles = await lookupProfilesByPlayerNames(cleaned);
+  const profiles = await lookupProfilesByPlayerNames(cleaned, actorId);
 
   const nameToUserId = new Map<string, string>();
   profiles.forEach((p) => {

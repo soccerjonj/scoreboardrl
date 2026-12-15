@@ -62,6 +62,7 @@ function from(table: string) {
       sort = (a, b) => String(get(a, c)).localeCompare(String(get(b, c))) * (o?.ascending === false ? -1 : 1);
       return q;
     },
+    ilike: (c: string, v: string) => { filters.push((r) => String(get(r, c) ?? "").toLowerCase() === v.replace(/\\(.)/g, "$1").toLowerCase()); return q; },
     limit: (n: number) => { max = n; return q; },
     range: (from: number, to: number) => { skip = from; max = Math.min(to - from + 1, 1000); return q; },
     neq: (c: string, v: unknown) => { filters.push((r) => get(r, c) !== v); return q; },
