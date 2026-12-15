@@ -25,6 +25,17 @@ export type GPlayer = {
   mmr_change?: number | null;
 };
 
+/**
+ * A game belongs to at most one tournament (unique in the database), so the API
+ * returns the link as a single object, not a list. Lists are accepted too.
+ */
+export type TournamentLink = { tournament_id: string } | Array<{ tournament_id: string }> | null;
+
+export function tournamentIdOf(game: object): string | null {
+  const link = (game as { tournament_games?: TournamentLink }).tournament_games;
+  return (Array.isArray(link) ? link[0] : link)?.tournament_id ?? null;
+}
+
 export type GGame = {
   id: string;
   played_at: string;
@@ -35,7 +46,7 @@ export type GGame = {
   created_by?: string | null;
   division_change?: string | null;
   screenshot_url?: string | null;
-  tournament_games?: Array<{ tournament_id: string }> | null;
+  tournament_games?: TournamentLink;
   game_players: GPlayer[];
 };
 
@@ -101,7 +112,7 @@ export function viewGame(game: GGame, subject: PlayerMatchTarget): GameView {
     modeLabel: modeLabelOf(game),
     category: getGameCategory(game),
     mmrChange: me?.mmr_change ?? null,
-    tournamentId: game.tournament_games?.[0]?.tournament_id ?? null,
+    tournamentId: tournamentIdOf(game),
   };
 }
 

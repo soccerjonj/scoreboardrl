@@ -18,6 +18,12 @@ describe("viewGame", () => {
     expect(v.mates.map((m) => m.player_name)).toEqual(["Kai"]);
     expect(v.mmrChange).toBe(9);
   });
+  it("finds the tournament, which the API sends as one object", () => {
+    const at = (tournament_games: GGame["tournament_games"]) => viewGame(g("a", "2026-12-14T20:00:00", "win", [p("Me", "blue")], { tournament_games }), me).tournamentId;
+    expect(at({ tournament_id: "t1" })).toBe("t1");
+    expect(at([{ tournament_id: "t1" }])).toBe("t1");
+    expect([at(null), at([]), at(undefined)]).toEqual([null, null, null]);
+  });
 });
 
 describe("groupSessions", () => {

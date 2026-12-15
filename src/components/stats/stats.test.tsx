@@ -97,7 +97,7 @@ describe("Stats views", () => {
 
   it("Squad lists the tournaments you played together", async () => {
     let tagged = 0;
-    const withRun = rows.map((r) => (r.mates.some((m) => m.player_name === "Kai") && tagged++ < 3 ? { ...r, game: { ...r.game, tournament_games: [{ tournament_id: "t1" }] } } : r));
+    const withRun = rows.map((r) => (r.mates.some((m) => m.player_name === "Kai") && tagged++ < 3 ? { ...r, game: { ...r.game, tournament_games: { tournament_id: "t1" } } } : r));
     render(<MemoryRouter><SquadView rows={withRun} everyRows={withRun} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} games={{ subject: ME, rlName: null }} /></MemoryRouter>);
     fireEvent.click(screen.getByRole("tab", { name: "Together" }));
     expect(screen.getByText("Tournaments together")).toBeInTheDocument();

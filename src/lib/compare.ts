@@ -7,6 +7,7 @@
  * for style stats where neither end is better.
  */
 import { calculateContributionScores } from "@/lib/carryScore";
+import { tournamentIdOf } from "@/lib/gameView";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { TIME_BUCKETS, WEEKDAYS, memberLine, type EPlayer, type Row, type SquadMember, type StatKey } from "@/lib/statsEngine";
 
@@ -357,13 +358,13 @@ export function stepsUp(rows: Row[], members: SquadMember[], min = 5): Array<{ g
 export function tournamentRuns(rows: Row[]): Array<{ id: string; games: number; wins: number }> {
   const runs = new Map<string, { id: string; games: number; wins: number; last: number }>();
   for (const r of rows) {
-    for (const t of (r.game as { tournament_games?: Array<{ tournament_id: string }> | null }).tournament_games ?? []) {
-      const run = runs.get(t.tournament_id) ?? { id: t.tournament_id, games: 0, wins: 0, last: 0 };
-      run.games++;
-      if (r.win) run.wins++;
-      run.last = Math.max(run.last, r.at);
-      runs.set(t.tournament_id, run);
-    }
+    const id = tournamentIdOf(r.game);
+    if (!id) continue;
+    const run = runs.get(id) ?? { id, games: 0, wins: 0, last: 0 };
+    run.games++;
+    if (r.win) run.wins++;
+    run.last = Math.max(run.last, r.at);
+    runs.set(id, run);
   }
   return [...runs.values()].sort((a, b) => b.last - a.last).map(({ id, games, wins }) => ({ id, games, wins }));
 }

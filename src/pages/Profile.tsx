@@ -4,6 +4,7 @@ import { tierTextClass } from "@/lib/rankColors";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { cleanRlName } from "@/lib/rlName";
+import { tournamentIdOf } from "@/lib/gameView";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -441,7 +442,7 @@ const Profile = () => {
             gameMode: game.game_mode,
             gameType: (game as any).game_type ?? "competitive",
             tournamentType: (game as any).tournament_type ?? null,
-            tournamentId: ((game as any).tournament_games?.[0]?.tournament_id) ?? null,
+            tournamentId: tournamentIdOf(game),
             playedAt: game.played_at,
             score:   safeNum(myRow?.score),
             goals:   safeNum(myRow?.goals),

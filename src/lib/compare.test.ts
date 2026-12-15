@@ -117,7 +117,7 @@ describe("together vs apart", () => {
 describe("tournaments", () => {
   it("groups games into runs with a record, newest first", () => {
     const line = [p("Me", "blue"), p("Kai", "blue")];
-    const t = (id: string) => ({ tournament_games: [{ tournament_id: id }] }) as Partial<EGame>;
+    const t = (id: string) => ({ tournament_games: { tournament_id: id } }) as Partial<EGame>;
     const rows = rowsOf([game(true, line, opp(), t("a")), game(false, line, opp(), t("a")), game(true, line, opp()), game(true, line, opp(), t("b"))]);
     expect(tournamentRuns(rows)).toEqual([{ id: "b", games: 1, wins: 1 }, { id: "a", games: 2, wins: 1 }]);
   });

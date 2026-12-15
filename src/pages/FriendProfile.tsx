@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AppLayout from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
+import { tournamentIdOf } from "@/lib/gameView";
 import { supabase } from "@/integrations/supabase/client";
 import { getLeaderboardCached } from "@/lib/leaderboardCache";
 import type { Database } from "@/integrations/supabase/types";
@@ -456,7 +457,7 @@ const FriendProfile = () => {
               gameMode: game.game_mode,
               gameType: (game as any).game_type ?? "competitive",
               tournamentType: (game as any).tournament_type ?? null,
-              tournamentId: ((game as any).tournament_games?.[0]?.tournament_id) ?? null,
+              tournamentId: tournamentIdOf(game),
               playedAt: game.played_at,
               score:   safeNum(myRow?.score),
               goals:   safeNum(myRow?.goals),
