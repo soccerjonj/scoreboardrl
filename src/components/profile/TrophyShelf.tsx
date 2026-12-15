@@ -13,8 +13,8 @@ export default function TrophyShelf({ tournaments, isOwnProfile }: Props) {
   // Loading/unavailable
   if (tournaments === null) return null;
 
-  // No tournaments yet on a friend profile — show nothing
-  if (tournaments.totalEntered === 0 && !isOwnProfile) return null;
+  // Nothing to show until there is at least one tournament run.
+  if (tournaments.totalEntered === 0) return null;
 
   // No tournaments yet on own profile — CTA
   if (tournaments.totalEntered === 0 && isOwnProfile) {

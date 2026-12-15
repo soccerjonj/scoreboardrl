@@ -18,7 +18,7 @@ const BottomNav = () => {
 
   const isActive = (to: string) => {
     if (to === "/friends") return pathname === "/friends" || FRIEND_PROFILE_RE.test(pathname) || SQUAD_RE.test(pathname);
-    if (to === "/stats") return pathname === "/stats" || pathname === "/leaderboard" || pathname === "/tournaments";
+    if (to === "/stats") return pathname === "/stats" || pathname === "/tournaments";
     return pathname === to;
   };
 

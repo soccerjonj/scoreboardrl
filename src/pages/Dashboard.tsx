@@ -3,7 +3,7 @@ import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { relativeDate } from "@/lib/relativeDate";
-import { Plus, Loader2, Trophy, Target, TrendingUp, ChevronRight, Zap, ChevronDown, ChevronUp, Pencil, Check, X as XIcon, Trash2, Info, Users, ExternalLink } from "lucide-react";
+import { Camera, Plus, Loader2, Trophy, Target, TrendingUp, ChevronRight, Zap, ChevronDown, ChevronUp, Pencil, Check, X as XIcon, Trash2, Info, Users, ExternalLink } from "lucide-react";
 import TournamentBannerCard from "@/components/tournament/TournamentBannerCard";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { CarryMeter } from "@/components/game/CarryMeter";
 import { calculateContributionScores } from "@/lib/carryScore";
 import { getRankIcon } from "@/lib/rankIcons";
+import { tierTextClass } from "@/lib/rankColors";
 import AppLayout from "@/components/layout/AppLayout";
 import { isStandardGame, getGameCategory, GAME_CATEGORY_LABELS, GAME_CATEGORY_SHORT_LABELS, EXTRA_MODE_LABELS, isSeriousCategory } from "@/lib/gameModes";
 import { linkPlayersByName } from "@/lib/playerLinking";
@@ -83,7 +84,7 @@ const Dashboard = () => {
   const [ranks, setRanks]                 = useState<RankData[]>([]);
   const [games, setGames]                 = useState<GameWithPlayers[]>([]);
 
-  const [ranksExpanded, setRanksExpanded] = useState(false);
+  const [heroMode, setHeroMode] = useState<GameMode | null>(null);
   const [rlName, setRlName]               = useState<string | null>(null);
   const [expandedGameId, setExpandedGameId] = useState<string | null>(null);
   const [editingGameId, setEditingGameId] = useState<string | null>(null);
@@ -519,212 +520,147 @@ const Dashboard = () => {
   return (
     <AppLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-display font-bold">Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Your Rocket League overview</p>
+        {/* Greeting — the Log button lives in the tab bar on mobile */}
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Welcome back</p>
+            <h1 className="text-2xl font-semibold tracking-tight truncate">{rlName ?? "Player"}</h1>
           </div>
-          <Link to="/log-game">
-            <Button variant="hero" size="sm" className="gap-2">
+          <Link to="/log-game" className="hidden md:block">
+            <Button className="gap-2">
               <Plus className="w-4 h-4" />
-              Log Game
+              Log game
             </Button>
           </Link>
         </div>
 
-        {/* Season countdown */}
-        <SeasonCountdownCard />
-
-        {/* Rank Cards */}
-        {ranks.length > 0 && (() => {
-          const preferredMode = (["2v2", "3v3", "1v1"] as GameMode[]).find(
-            (m) => ranks.find((r) => r.game_mode === m && r.mmr != null)
-          ) ?? ranks[0]?.game_mode;
-          const mainRank = ranks.find((r) => r.game_mode === preferredMode);
-          const mainTier = mainRank?.rank_tier ?? "unranked";
-          const mainDiv  = mainRank?.rank_division;
-
-          return (
-            <div>
-              {/* Collapsed summary header */}
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-3">
-                  <img src={getRankIcon(mainTier)} alt={rankDisplayName(mainTier)} className="w-8 h-8 object-contain" />
-                  <div>
-                    <p className="font-display font-bold text-sm leading-tight">
-                      {rankDisplayName(mainTier)}{mainDiv && mainTier !== "unranked" ? ` Div ${mainDiv}` : ""}
-                    </p>
-                    {mainRank?.mmr != null && (
-                      <p className="text-xs text-primary font-mono">{mainRank.mmr} MMR · {gameModeLabels[preferredMode]}</p>
-                    )}
-                  </div>
-                </div>
-                <button
-                  onClick={() => setRanksExpanded((v) => !v)}
-                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {ranksExpanded ? (
-                    <><ChevronUp className="w-4 h-4" /> Hide ranks</>
-                  ) : (
-                    <><ChevronDown className="w-4 h-4" /> Show all ranks</>
-                  )}
-                </button>
+        {games.length === 0 ? (
+          /* First run: one job — log a game */
+          <Card className="overflow-hidden">
+            <CardContent className="p-6 space-y-5">
+              <div className="w-12 h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
+                <Camera className="w-6 h-6" />
               </div>
-
-              {/* Expanded rank grid */}
-              {ranksExpanded && (
-                <div className="grid grid-cols-3 gap-3">
-                  {(["1v1", "2v2", "3v3"] as GameMode[]).map((mode) => {
-                    const rank = ranks.find((r) => r.game_mode === mode);
-                    const tier = rank?.rank_tier ?? "unranked";
-                    const div  = rank?.rank_division;
-                    return (
-                      <Card key={mode} className="border-border/50 text-center">
-                        <CardContent className="pt-4 pb-3 px-2">
-                          <p className="text-xs text-muted-foreground font-medium mb-1">{gameModeLabels[mode]}</p>
-                          <div className="flex justify-center mb-1">
-                            <img src={getRankIcon(tier)} alt={rankDisplayName(tier)} className="w-10 h-10 object-contain" />
-                          </div>
-                          <p className="font-display font-bold text-xs leading-tight">{rankDisplayName(tier)}</p>
-                          {div && tier !== "unranked" && (
-                            <p className="text-xs text-muted-foreground">Div {div}</p>
-                          )}
-                          {rank?.mmr != null && (
-                            <p className="text-xs text-primary font-mono mt-1">{rank.mmr} MMR</p>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {ranks.length === 0 && (
-          <Card className="border-border/50 bg-card border-dashed">
-            <CardContent className="py-4 text-center">
-              <p className="text-sm text-muted-foreground">No ranks set yet.</p>
-              <Link to="/profile">
-                <Button variant="link" size="sm" className="text-primary">Set your ranks →</Button>
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 gap-3 stagger-children">
-          {/* Win Rate */}
-          <Card className="relative overflow-hidden border-primary/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-primary/10" />
-            <CardContent className="pt-4 pb-3 relative">
-              <Target className="absolute top-3 right-3 w-4 h-4 text-primary/30" />
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Win Rate</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-primary"><CountUp to={quickStats.winRate} suffix="%" /></p>
-            </CardContent>
-          </Card>
-
-          {/* Avg Score */}
-          <Card className="relative overflow-hidden border-secondary/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-secondary/10" />
-            <CardContent className="pt-4 pb-3 relative">
-              <TrendingUp className="absolute top-3 right-3 w-4 h-4 text-secondary/30" />
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Avg Score</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-secondary"><CountUp to={quickStats.avgScore} /></p>
-            </CardContent>
-          </Card>
-
-          {/* Goals / Game */}
-          <Card className="relative overflow-hidden border-win/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-win/10" />
-            <CardContent className="pt-4 pb-3 relative">
-              <Zap className="absolute top-3 right-3 w-4 h-4 text-win/30" />
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Goals / Game</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-win"><CountUp to={quickStats.goalsPerGame} decimals={2} /></p>
-            </CardContent>
-          </Card>
-
-          {/* MVP Rate */}
-          <Card className="relative overflow-hidden border-gold/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gold/10" />
-            <CardContent className="pt-4 pb-3 relative">
-              <Trophy className="absolute top-3 right-3 w-4 h-4 text-gold/30" />
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">MVP Rate</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-gold"><CountUp to={quickStats.mvpRate} suffix="%" /></p>
-            </CardContent>
-          </Card>
-
-          {/* Current Streak */}
-          <Card className={cn(
-            "relative overflow-hidden animate-fade-in-up",
-            quickStats.currentStreakType === "win" ? "border-win/10" : "border-loss/10"
-          )}>
-            <div className={cn(
-              "absolute inset-0 bg-gradient-to-br to-transparent",
-              quickStats.currentStreakType === "win" ? "from-win/10 via-win/5" : "from-loss/10 via-loss/5"
-            )} />
-            <CardContent className="pt-4 pb-3 relative">
-              <Zap className={cn(
-                "absolute top-3 right-3 w-4 h-4",
-                quickStats.currentStreakType === "win" ? "text-win/30" : "text-loss/30"
-              )} />
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Streak</p>
-              <p className={cn(
-                "font-display font-bold text-3xl mt-0.5",
-                quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "text-foreground"
-              )}>
-                {quickStats.currentStreakCount > 0
-                  ? `${quickStats.currentStreakCount}${quickStats.currentStreakType === "win" ? "W" : "L"}`
-                  : "—"}
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Avg Contribution */}
-          <Card className="relative overflow-hidden border-gold/10 animate-fade-in-up">
-            <div className="absolute inset-0 bg-gold/10" />
-            <CardContent className="pt-4 pb-3 relative">
-              <button onClick={() => setShowContribInfo(true)} className="absolute top-3 right-3 text-muted-foreground/40 hover:text-muted-foreground transition-colors">
-                <Info className="w-4 h-4" />
-              </button>
-              <p className="text-2xs text-muted-foreground uppercase tracking-wider">Avg Contrib</p>
-              <p className="font-display font-bold text-3xl mt-0.5 text-gold">
-                {quickStats.avgContributionScore !== null ? <CountUp to={Math.round(quickStats.avgContributionScore)} /> : "—"}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <TournamentBannerCard />
-
-        {/* Recent Form */}
-        {recentStreak.length > 0 && (
-          <Card>
-            <CardContent className="pt-3 pb-3 flex items-center gap-2">
-              <span className="text-2xs text-muted-foreground uppercase tracking-wider mr-1">Form</span>
-              {recentStreak.map((r, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold font-display transition-all",
-                    r === "W"
-                      ? "bg-win/20 text-win border border-win/30"
-                      : "bg-loss/20 text-loss border border-loss/30"
-                  )}
-                >
-                  {r}
-                </span>
-              ))}
-              <Link to="/stats" className="ml-auto">
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1 h-7">
-                  All Stats <ChevronRight className="w-3 h-3" />
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Log your first game</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Finish a match, snap the scoreboard, and we'll pull everyone's stats. Your trends, streaks and
+                  contribution score build from there.
+                </p>
+              </div>
+              <ol className="space-y-2 text-sm">
+                {["Take a photo of the post-match scoreboard", "Check the numbers and tap which player is you", "Save — that's it"].map((t, i) => (
+                  <li key={t} className="flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-full bg-secondary border border-border flex items-center justify-center font-mono text-xs">{i + 1}</span>
+                    {t}
+                  </li>
+                ))}
+              </ol>
+              <Link to="/log-game" className="block">
+                <Button size="lg" className="w-full gap-2">
+                  <Camera className="w-5 h-5" /> Snap a scoreboard
                 </Button>
               </Link>
             </CardContent>
           </Card>
+        ) : (
+          (() => {
+            const modes = (["1v1", "2v2", "3v3"] as GameMode[]).filter((m) => ranks.some((r) => r.game_mode === m));
+            const preferred = (["2v2", "3v3", "1v1"] as GameMode[]).find((m) => ranks.find((r) => r.game_mode === m && r.mmr != null)) ?? modes[0];
+            const mode = heroMode && modes.includes(heroMode) ? heroMode : preferred;
+            const rank = ranks.find((r) => r.game_mode === mode);
+            const tier = rank?.rank_tier ?? "unranked";
+            const div = rank?.rank_division;
+            const streak = quickStats.currentStreakCount > 0
+              ? `${quickStats.currentStreakCount}${quickStats.currentStreakType === "win" ? "W" : "L"}`
+              : "—";
+
+            return (
+              <Card>
+                <CardContent className="p-5 space-y-5">
+                  {/* Rank + MMR */}
+                  {rank ? (
+                    <div className="flex items-center gap-4">
+                      <img src={getRankIcon(tier)} alt="" className="w-14 h-14 object-contain shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className={cn("text-sm font-semibold", tierTextClass(tier))}>
+                          {rankDisplayName(tier)}{div && tier !== "unranked" ? ` · Div ${div}` : ""}
+                        </p>
+                        <p className="font-mono text-4xl font-semibold tabular-nums tracking-tight leading-none mt-1">
+                          {rank.mmr ?? "—"}
+                          <span className="text-sm font-sans font-medium text-muted-foreground ml-1.5">MMR</span>
+                        </p>
+                      </div>
+                      {modes.length > 1 && (
+                        <div className="flex flex-col gap-1 shrink-0" role="tablist" aria-label="Playlist">
+                          {modes.map((m) => (
+                            <button
+                              key={m}
+                              role="tab"
+                              aria-selected={m === mode}
+                              onClick={() => setHeroMode(m)}
+                              className={cn(
+                                "h-8 px-2.5 rounded-md font-mono text-xs transition-colors",
+                                m === mode ? "bg-secondary text-foreground border border-border" : "text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {gameModeLabels[m]}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <Link to="/profile" className="flex items-center justify-between rounded-lg border border-dashed border-border px-4 h-12 text-sm text-muted-foreground hover:text-foreground">
+                      Add your rank to track MMR <ChevronRight className="w-4 h-4" />
+                    </Link>
+                  )}
+
+                  {/* Form */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground mr-1.5">Last {recentStreak.length}</span>
+                    {recentStreak.map((r, i) => (
+                      <span
+                        key={i}
+                        aria-label={r === "W" ? "Win" : "Loss"}
+                        className={cn(
+                          "w-7 h-7 rounded-md flex items-center justify-center font-mono text-xs font-semibold",
+                          r === "W" ? "bg-win/15 text-win" : "bg-loss/15 text-loss"
+                        )}
+                      >
+                        {r}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Key numbers */}
+                  <div className="grid grid-cols-4 divide-x divide-border rounded-lg bg-secondary border border-border">
+                    {[
+                      { label: "Win rate", value: `${quickStats.winRate}%` },
+                      { label: "Avg score", value: String(quickStats.avgScore) },
+                      { label: "Streak", value: streak, cls: quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "" },
+                      { label: "Contrib", value: quickStats.avgContributionScore !== null ? String(Math.round(quickStats.avgContributionScore)) : "—", info: true },
+                    ].map((s) => (
+                      <div key={s.label} className="px-2 py-3 text-center">
+                        <p className={cn("font-mono text-lg font-semibold tabular-nums leading-none", s.cls)}>{s.value}</p>
+                        {s.info ? (
+                          <button onClick={() => setShowContribInfo(true)} className="text-2xs text-muted-foreground mt-1.5 inline-flex items-center gap-0.5 hover:text-foreground">
+                            {s.label} <Info className="w-3 h-3" />
+                          </button>
+                        ) : (
+                          <p className="text-2xs text-muted-foreground mt-1.5">{s.label}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })()
         )}
+
+        <TournamentBannerCard />
+        <SeasonCountdownCard />
 
         {/* Session Summary — appears when the current play session (games
             within 3h of each other) has ≥2 logged games. Dismissible per-
@@ -746,17 +682,7 @@ const Dashboard = () => {
           </div>
 
           {games.length === 0 ? (
-            <Card className="border-border/50 bg-card border-dashed">
-              <CardContent className="py-12 text-center space-y-6">
-                <p className="text-muted-foreground">No games logged yet</p>
-                <Link to="/log-game">
-                  <Button variant="hero" className="gap-2">
-                    <Plus className="w-4 h-4" />
-                    Log your first game
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-muted-foreground py-6 text-center">Your games will show up here.</p>
           ) : (
             <div className="space-y-2">
               {games.slice(0, visibleCount).map((game) => {

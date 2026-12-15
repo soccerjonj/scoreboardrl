@@ -189,7 +189,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
             className={cn(
               "flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors shrink-0",
               stat === value
-                ? "bg-primary text-primary-foreground border-primary"
+                ? "bg-foreground text-background border-foreground"
                 : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
             )}
           >

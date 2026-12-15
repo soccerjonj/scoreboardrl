@@ -64,6 +64,10 @@ const Index = () => {
               <Pill icon={<BarChart3 className="w-4 h-4 text-muted-foreground" />} text="Stats & trends" />
               <Pill icon={<Users className="w-4 h-4 text-muted-foreground" />} text="Squad compare" />
             </div>
+            <Link to="/auth?mode=signup" className="block mt-6 lg:hidden">
+              <Button size="lg" className="w-full max-w-md">Create a free account</Button>
+            </Link>
+            <ProductPreview />
           </div>
 
           {/* Right: sign in card */}
@@ -123,6 +127,55 @@ const Index = () => {
       <footer className="relative z-10 py-6 px-4 text-center text-xs text-muted-foreground">
         Not affiliated with Psyonix or Epic Games. Rocket League is a registered trademark.
       </footer>
+    </div>
+  );
+};
+
+/** Static example of what a logged game looks like — shows the product before sign-up. */
+const ProductPreview = () => {
+  const rows = [
+    { name: "You", team: "blue", score: 612, g: 2, a: 1, sv: 3, mvp: true },
+    { name: "Teammate", team: "blue", score: 348, g: 1, a: 1, sv: 1 },
+    { name: "Opponent", team: "orange", score: 401, g: 1, a: 0, sv: 2 },
+    { name: "Opponent", team: "orange", score: 255, g: 0, a: 1, sv: 1 },
+  ];
+  return (
+    <div aria-hidden className="mt-8 max-w-md mx-auto lg:mx-0 text-left rounded-2xl border border-border bg-card overflow-hidden select-none">
+      <div className="h-1 bg-win" />
+      <div className="p-4 space-y-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">2v2 · Ranked</p>
+            <p className="text-3xl font-semibold tracking-tight text-win leading-none mt-1">Win</p>
+          </div>
+          <div className="text-right">
+            <p className="font-mono text-2xl font-semibold tabular-nums leading-none">3<span className="text-muted-foreground mx-1">–</span>1</p>
+            <p className="font-mono text-xs text-win mt-1.5">+9 MMR · 1,142</p>
+          </div>
+        </div>
+        <div className="rounded-lg border border-border divide-y divide-border text-xs">
+          {rows.map((r, i) => (
+            <div key={i} className={`flex items-center gap-2 px-3 h-9 ${r.name === "You" ? "bg-primary/[0.06]" : ""}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${r.team === "blue" ? "bg-team-blue" : "bg-team-orange"}`} />
+              <span className={`flex-1 truncate ${r.name === "You" ? "font-semibold" : "text-muted-foreground"}`}>
+                {r.name}{r.mvp && <span className="ml-1.5 text-gold">★</span>}
+              </span>
+              <span className="font-mono tabular-nums w-10 text-right">{r.score}</span>
+              <span className="font-mono tabular-nums w-14 text-right text-muted-foreground">{r.g}/{r.a}/{r.sv}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">Your contribution</span>
+          <span className="flex items-center gap-2">
+            <span className="relative w-24 h-1.5 rounded-full bg-secondary overflow-hidden">
+              <span className="absolute inset-y-0 left-0 w-[63%] bg-win rounded-full" />
+              <span className="absolute inset-y-0 left-1/2 w-px bg-foreground/40" />
+            </span>
+            <span className="font-mono font-semibold">126</span>
+          </span>
+        </div>
+      </div>
     </div>
   );
 };

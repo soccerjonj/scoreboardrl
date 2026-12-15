@@ -20,7 +20,6 @@ const SquadCompare = lazy(() => import("./pages/SquadCompare.tsx"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
-const Leaderboard = lazy(() => import("./pages/Leaderboard.tsx"));
 const Tournaments = lazy(() => import("./pages/Tournaments.tsx"));
 
 const queryClient = new QueryClient();
@@ -39,7 +38,8 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
-              <Route path="/squad" element={<Navigate to="/friends" replace />} />
+              <Route path="/squad" element={<Navigate to="/friends?tab=squad" replace />} />
+              <Route path="/leaderboard" element={<Navigate to="/friends?tab=leaderboard" replace />} />
               <Route element={<AppShell />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/stats" element={<Stats />} />
@@ -49,7 +49,6 @@ const App = () => (
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile/:userId" element={<FriendProfile />} />
                 <Route path="/squad/:id/compare" element={<SquadCompare />} />
-                <Route path="/leaderboard" element={<Leaderboard />} />
                 <Route path="/tournaments" element={<Tournaments />} />
                 <Route path="/notifications" element={<Notifications />} />
               </Route>

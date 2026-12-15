@@ -16,6 +16,9 @@ import {
 } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 import AppLayout from "@/components/layout/AppLayout";
+import TrophyShelf from "@/components/profile/TrophyShelf";
+import AchievementBadges from "@/components/profile/AchievementBadges";
+import { useProfileBadges } from "@/hooks/useProfileBadges";
 import { CARS, CarPicker } from "@/components/profile/CarSilhouette";
 import { getRankIcon } from "@/lib/rankIcons";
 import ProfileHeader from "@/components/profile/ProfileHeader";
@@ -632,6 +635,8 @@ const Profile = () => {
   };
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  const { badges, earnedCount, totalCount } = useProfileBadges({ stats: profileStats, ranks, tournaments: tournamentData });
+
   if (authLoading || loading) {
     return <AppLayout><PageSkeleton /></AppLayout>;
   }
@@ -668,6 +673,12 @@ const Profile = () => {
             />
           )}
 
+          {/* Trophies + achievements: identity, not analysis */}
+          <TrophyShelf tournaments={tournamentData} isOwnProfile />
+          {profileStats && profileStats.totalGames > 0 && (
+            <AchievementBadges badges={badges} earnedCount={earnedCount} totalCount={totalCount} />
+          )}
+
           {/* Extra Modes Summary */}
           {extraModeSummaries.length > 0 && (
             <div className="space-y-2">
@@ -695,7 +706,7 @@ const Profile = () => {
           {/* Activity Feed */}
           <ActivityFeed games={activityGames} currentUserId={user.id} viewerFriendIds={viewerFriendIds} />
 
-          {/* Tournament Trophy Shelf */}
+          {/* Recent tournament runs */}
           <RecentTournaments tournaments={recentTournaments} profileUserId={user.id} isOwnProfile={true} />
 
 

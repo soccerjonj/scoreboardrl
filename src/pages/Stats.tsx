@@ -981,63 +981,25 @@ const Stats = () => {
     <AppLayout>
       <div className="space-y-5">
 
-        {/* ── Page tab switcher ── */}
-        <div className="flex p-1 rounded-xl bg-muted/50 border border-border/40 animate-fade-in-up">
-          <button
-            onClick={() => setPageTab("stats")}
-            className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-semibold transition-all",
-              pageTab === "stats"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <BarChart2 className="w-3.5 h-3.5" /> My Stats
-          </button>
-          <button
-            onClick={() => setPageTab("leaderboard")}
-            className={cn(
-              "flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-semibold transition-all",
-              pageTab === "leaderboard"
-                ? "bg-gold/15 text-gold shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Trophy className="w-3.5 h-3.5" /> Leaderboard
-          </button>
-        </div>
-
-        {pageTab === "leaderboard" ? (
-          <LeaderboardView
-            currentUserId={user?.id}
-            friendUserIds={friends.map((f) => f.user_id)}
-          />
-        ) : (<>
-
-        {/* ── My Stats sub-view toggle: Stats / Tournaments ── */}
-        <div className="flex gap-1 p-0.5 rounded-lg bg-muted/30 border border-border/30 w-fit animate-fade-in-up">
-          <button
-            onClick={() => setStatsView("stats")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all",
-              statsView === "stats"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <BarChart2 className="w-3 h-3" /> Stats
-          </button>
-          <button
-            onClick={() => setStatsView("tournaments")}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all",
-              statsView === "tournaments"
-                ? "bg-gold/15 text-gold shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Trophy className="w-3 h-3" /> Tournaments
-          </button>
+        {/* ── One segmented control: your stats or your tournament runs ── */}
+        <div className="grid grid-cols-2 p-1 rounded-lg bg-secondary border border-border" role="tablist">
+          {([
+            { v: "stats" as const, label: "Stats", icon: BarChart2 },
+            { v: "tournaments" as const, label: "Tournaments", icon: Trophy },
+          ]).map(({ v, label, icon: Icon }) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={statsView === v}
+              onClick={() => setStatsView(v)}
+              className={cn(
+                "h-9 flex items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors",
+                statsView === v ? "bg-card text-foreground border border-border" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="w-4 h-4" /> {label}
+            </button>
+          ))}
         </div>
 
         {statsView === "tournaments" ? (
@@ -1057,7 +1019,7 @@ const Stats = () => {
                     className={cn(
                       "flex items-center px-3 py-1.5 rounded-full text-xs font-medium border transition-colors shrink-0",
                       timeRange === pill.value
-                        ? "bg-primary text-primary-foreground border-primary"
+                        ? "bg-foreground text-background border-foreground"
                         : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                     )}
                   >
@@ -1077,7 +1039,7 @@ const Stats = () => {
                     className={cn(
                       "flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all",
                       viewMode === v
-                        ? "bg-primary text-primary-foreground shadow-sm"
+                        ? "bg-foreground text-background"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -1102,7 +1064,7 @@ const Stats = () => {
                   className={cn(
                     "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors shrink-0",
                     selectedMode === value && !isOthersActive
-                      ? "bg-primary text-primary-foreground border-primary"
+                      ? "bg-foreground text-background border-foreground"
                       : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                   )}
                 >{label}</button>
@@ -1112,7 +1074,7 @@ const Stats = () => {
                 className={cn(
                   "flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors shrink-0",
                   isOthersActive
-                    ? "bg-primary text-primary-foreground border-primary"
+                    ? "bg-foreground text-background border-foreground"
                     : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                 )}
               >
@@ -1160,7 +1122,7 @@ const Stats = () => {
                           className={cn(
                             "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors",
                             isActive
-                              ? "bg-primary text-primary-foreground border-primary"
+                              ? "bg-foreground text-background border-foreground"
                               : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                           )}
                         >{label}</button>
@@ -1186,7 +1148,7 @@ const Stats = () => {
                           className={cn(
                             "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors",
                             isActive
-                              ? "bg-primary text-primary-foreground border-primary"
+                              ? "bg-foreground text-background border-foreground"
                               : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                           )}
                         >{label}</button>
@@ -1248,7 +1210,7 @@ const Stats = () => {
                         className={cn(
                           "flex items-center px-2.5 py-1 rounded-full text-xs font-medium border transition-colors shrink-0",
                           togetherRange === pill.value
-                            ? "bg-primary text-primary-foreground border-primary"
+                            ? "bg-foreground text-background border-foreground"
                             : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
                         )}
                       >
@@ -1508,7 +1470,6 @@ const Stats = () => {
             )}
           </div>
         )}
-        </>)}
         </>)}
       </div>
     </AppLayout>

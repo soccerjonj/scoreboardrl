@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import { tierTextClass } from "@/lib/rankColors";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import LeaderboardView from "@/components/leaderboard/LeaderboardView";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
   Users,
   Users2,
   X,
+  Trophy,
 } from "lucide-react";
 import type { Database } from "@/integrations/supabase/types";
 import AppLayout from "@/components/layout/AppLayout";
@@ -99,7 +101,8 @@ const Avatar = ({
   );
 };
 
-type PageTab = "friends" | "squad";
+type PageTab = "friends" | "squad" | "leaderboard";
+const PAGE_TABS: PageTab[] = ["friends", "squad", "leaderboard"];
 
 const Friends = () => {
   const { user, loading: authLoading } = useAuth();
@@ -108,7 +111,10 @@ const Friends = () => {
   const { sendNotification } = useNotifications();
   const [myDisplayName, setMyDisplayName] = useState<string>("");
 
-  const [pageTab, setPageTab] = useState<PageTab>("friends");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab") as PageTab | null;
+  const pageTab: PageTab = tabParam && PAGE_TABS.includes(tabParam) ? tabParam : "friends";
+  const setPageTab = (t: PageTab) => setSearchParams(t === "friends" ? {} : { tab: t }, { replace: true });
   const [loading, setLoading] = useState(true);
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [friendProfiles, setFriendProfiles] = useState<FriendProfile[]>([]);
@@ -394,41 +400,36 @@ const Friends = () => {
     <AppLayout>
       <div className="space-y-4">
 
-        {/* Compact header: title + tab pills in one row */}
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-display font-bold">Friends</h1>
-          <div className="flex gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/50">
+        <h1 className="text-2xl font-semibold tracking-tight">Friends</h1>
+        <div className="grid grid-cols-3 p-1 rounded-lg bg-secondary border border-border" role="tablist">
+          {([
+            { v: "friends" as const, label: "Friends", icon: Users, count: accepted.length },
+            { v: "squad" as const, label: "Squads", icon: Users2 },
+            { v: "leaderboard" as const, label: "Leaderboard", icon: Trophy },
+          ]).map(({ v, label, icon: Icon, count }) => (
             <button
-              onClick={() => setPageTab("friends")}
+              key={v}
+              role="tab"
+              aria-selected={pageTab === v}
+              onClick={() => setPageTab(v)}
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors",
-                pageTab === "friends"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
+                "h-9 flex items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors",
+                pageTab === v ? "bg-card text-foreground border border-border" : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Users className="w-3.5 h-3.5" />
-              Friends
-              {accepted.length > 0 && (
-                <span className="bg-primary/20 text-primary text-2xs font-bold rounded-full px-1.5 leading-none py-0.5">
-                  {accepted.length}
-                </span>
-              )}
+              <Icon className="w-4 h-4 hidden min-[380px]:block" />
+              {label}
+              {!!count && <span className="font-mono text-2xs text-muted-foreground">{count}</span>}
             </button>
-            <button
-              onClick={() => setPageTab("squad")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors",
-                pageTab === "squad"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Users2 className="w-3.5 h-3.5" />
-              Squad
-            </button>
-          </div>
+          ))}
         </div>
+
+        {pageTab === "leaderboard" && (
+          <LeaderboardView
+            currentUserId={user.id}
+            friendUserIds={accepted.map((r) => (r.sender_id === user.id ? r.receiver_id : r.sender_id))}
+          />
+        )}
 
         {pageTab === "squad" && (
           <SquadTab friends={squadFriends} loadingFriends={loading} />

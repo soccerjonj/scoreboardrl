@@ -16,7 +16,7 @@ export default function AchievementBadges({ badges, earnedCount, totalCount }: P
       <CardContent className="pt-4 pb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3 flex items-center justify-between">
           <span className="flex items-center gap-1.5">
-            <Medal className="w-3.5 h-3.5 text-primary" />
+            <Medal className="w-3.5 h-3.5 text-gold" />
             Achievements
           </span>
           <span>{earnedCount}/{totalCount}</span>
@@ -30,8 +30,8 @@ export default function AchievementBadges({ badges, earnedCount, totalCount }: P
                     className={cn(
                       "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border cursor-default select-none",
                       badge.earned
-                        ? "bg-primary/10 border-primary/30 text-foreground"
-                        : "bg-muted/30 border-border/30 text-muted-foreground opacity-40"
+                        ? "bg-gold/10 border-gold/30 text-foreground"
+                        : "border-border text-muted-foreground opacity-50"
                     )}
                   >
                     {badge.emoji} {badge.label}

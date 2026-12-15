@@ -13,7 +13,6 @@ const tabs = [
   { to: "/stats",       label: "Stats",       icon: BarChart2 },
   { to: "/log-game",    label: "Log Game",    icon: PlusCircle },
   { to: "/friends",     label: "Friends",     icon: Users },
-  { to: "/leaderboard",  label: "Leaderboard",  icon: Trophy },
   { to: "/profile",      label: "Profile",      icon: User },
 ];
 
@@ -34,7 +33,7 @@ const TopNav = () => {
         <nav className="flex items-center gap-0.5">
           {tabs.map((tab) => {
             const isFriendProfilePage = FRIEND_PROFILE_RE.test(location.pathname);
-            const active = isFriendProfilePage
+            const active = isFriendProfilePage || location.pathname.startsWith("/squad/")
               ? tab.to === "/friends"
               : location.pathname === tab.to;
 
