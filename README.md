@@ -49,7 +49,6 @@ supabase/
     parse-scoreboard/         Gemini Vision scoreboard parser
     create-checkout-session/  Stripe checkout (dormant, no plans are sold)
     stripe-webhook/           Stripe billing events (dormant)
-    backfill-teams/           One-off data migration job
     prune-screenshots/        Storage cleanup (keeps free-tier bucket under quota)
   migrations/             SQL schema history
 
