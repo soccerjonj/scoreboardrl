@@ -4,6 +4,7 @@ import { Bell, ArrowDown, Loader2, Settings } from "lucide-react";
 import BottomNav from "./BottomNav";
 import TopNav from "./TopNav";
 import TournamentLiveBanner from "@/components/tournament/TournamentLiveBanner";
+import { requestTournamentSync } from "@/hooks/useTournamentSession";
 import { useNotifications } from "@/hooks/useNotifications";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/ui/Logo";
@@ -93,6 +94,7 @@ export const AppShell = () => {
     if (pullYRef.current >= PULL_THRESHOLD) {
       setReleasing(true);
       setRefreshKey((k) => k + 1);
+      requestTournamentSync(); // the banner sits outside the page, so ask it directly
       setTimeout(() => {
         setReleasing(false);
         pullYRef.current = 0;
@@ -115,9 +117,10 @@ export const AppShell = () => {
     };
   }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
-  // New page starts at the top.
+  // New page starts at the top, and picks up any invite the app missed.
   useEffect(() => {
     window.scrollTo(0, 0);
+    requestTournamentSync();
   }, [location.pathname]);
 
   const ready = pullY >= PULL_THRESHOLD;

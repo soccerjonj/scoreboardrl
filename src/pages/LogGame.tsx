@@ -716,8 +716,13 @@ const LogGame = () => {
           setShowRoundSheet(true);
           setSaving(false);
           return; // Don't navigate yet — sheet will handle it
-        } catch {
-          // Non-fatal: tournament link failed, still save the game normally
+        } catch (err) {
+          // The game itself is saved; only the bracket is out of date.
+          toast({
+            title: "Game saved, but the bracket didn't update",
+            description: err instanceof Error ? err.message : "Check your connection and open the tournament again.",
+            variant: "destructive",
+          });
         }
       }
 

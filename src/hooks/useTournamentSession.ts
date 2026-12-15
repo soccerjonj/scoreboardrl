@@ -40,6 +40,12 @@ export { TOURNAMENT_TYPE_LABELS };
 
 const BO3_ROUNDS: RoundKey[] = ["semi_final", "final"];
 const ACTIVE_TOURNAMENT_KEY = "activeTournamentId";
+/** Coming back to the app re-checks the server, but not more often than this. */
+const RESYNC_MIN_GAP_MS = 3000;
+const SYNC_EVENT = "tournament:sync";
+
+/** Ask every mounted tournament view to re-check the server (e.g. on pull-to-refresh). */
+export const requestTournamentSync = () => window.dispatchEvent(new Event(SYNC_EVENT));
 
 function nextRound(round: RoundKey): RoundKey | null {
   const idx = ROUND_ORDER.indexOf(round);
@@ -76,6 +82,11 @@ export function useTournamentSession() {
   const activeTournamentRef = useRef<Tournament | null>(null);
   activeTournamentRef.current = activeTournament;
 
+  // Bumped by anything that changes the tournament here, so a server check that
+  // started earlier can't overwrite the newer state when it finishes.
+  const version = useRef(0);
+  const lastSync = useRef(0);
+
   // Unique channel name per hook instance — Supabase Realtime reuses channel
   // instances by name, so without this two components calling the hook would
   // collide and the second would fail with "cannot add 'postgres_changes'
@@ -84,11 +95,14 @@ export function useTournamentSession() {
 
   // ── Helper: load a specific tournament + its games + roster ──────────────
   const loadTournament = useCallback(async (tournamentId: string) => {
-    const [{ data: t }, { data: tg }, { data: tp }] = await Promise.all([
-      supabase.from("tournaments").select("*").eq("id", tournamentId).single(),
+    const started = ++version.current;
+    const [{ data: t, error }, { data: tg }, { data: tp }] = await Promise.all([
+      supabase.from("tournaments").select("*").eq("id", tournamentId).maybeSingle(),
       supabase.from("tournament_games").select("*").eq("tournament_id", tournamentId),
       supabase.from("tournament_participants").select("*").eq("tournament_id", tournamentId),
     ]);
+    // Offline is not the same as "no tournament": keep what's on screen.
+    if (error || started !== version.current) return;
     if (!t || t.status !== "active") {
       localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
       setActiveTournament(null);
@@ -104,12 +118,13 @@ export function useTournamentSession() {
 
   // ── Helper: refresh pending invites (status='invited' for me) ────────────
   const refreshPendingInvites = useCallback(async (myUserId: string) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("tournament_participants")
       .select("id, tournament_id, tournaments!inner(id, user_id, game_mode, tournament_type, status)")
       .eq("user_id", myUserId)
       .eq("status", "invited")
       .eq("tournaments.status", "active");
+    if (error) return;
     // Filter out rows where the join didn't return a tournament (e.g. RLS skip)
     const rows = ((data ?? []) as any[]).filter((r) => r && r.tournaments);
 
@@ -148,36 +163,56 @@ export function useTournamentSession() {
     );
   }, []);
 
-  // ── Bootstrap: find any active tournament where I've JOINED ──────────────
-  useEffect(() => {
-    if (!user) { setLoading(false); return; }
-    const load = async () => {
-      // Find joined tournaments
-      const { data: tps } = await supabase
-        .from("tournament_participants")
-        .select("tournament_id, tournaments!inner(id, status, created_at)")
-        .eq("user_id", user.id)
-        .eq("status", "joined")
-        .eq("tournaments.status", "active")
-        .order("created_at", { foreignTable: "tournaments", ascending: false })
-        .limit(1);
+  // ── Find any active tournament where I've JOINED, plus pending invites ───
+  const sync = useCallback(async () => {
+    if (!user) return;
+    lastSync.current = Date.now();
+    const started = version.current;
+    const { data: tps, error } = await supabase
+      .from("tournament_participants")
+      .select("tournament_id, tournaments!inner(id, status, created_at)")
+      .eq("user_id", user.id)
+      .eq("status", "joined")
+      .eq("tournaments.status", "active")
+      .order("created_at", { foreignTable: "tournaments", ascending: false })
+      .limit(1);
+    if (error) return;
 
+    if (started === version.current) {
       const tournamentId = tps?.[0]?.tournament_id;
-      if (!tournamentId) {
+      if (tournamentId) {
+        await loadTournament(tournamentId);
+      } else {
         localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
         setActiveTournament(null);
         setTournamentGames([]);
         setParticipants([]);
-      } else {
-        await loadTournament(tournamentId);
       }
-
-      // Always also refresh pending invites
-      await refreshPendingInvites(user.id);
-      setLoading(false);
-    };
-    load();
+    }
+    await refreshPendingInvites(user.id);
   }, [user, loadTournament, refreshPendingInvites]);
+
+  useEffect(() => {
+    sync().finally(() => setLoading(false));
+  }, [sync]);
+
+  // Live updates sent while the app was in the background or offline are never
+  // replayed, so check the server again on the way back.
+  useEffect(() => {
+    if (!user) return;
+    const resync = () => {
+      if (document.visibilityState === "hidden" || Date.now() - lastSync.current < RESYNC_MIN_GAP_MS) return;
+      void sync();
+    };
+    document.addEventListener("visibilitychange", resync);
+    window.addEventListener("online", resync);
+    window.addEventListener(SYNC_EVENT, resync);
+    return () => {
+      document.removeEventListener("visibilitychange", resync);
+      window.removeEventListener("online", resync);
+      window.removeEventListener(SYNC_EVENT, resync);
+    };
+  }, [user, sync]);
 
   // ── Realtime: react to participant additions, tournament updates, new games
   useEffect(() => {
@@ -231,6 +266,7 @@ export function useTournamentSession() {
         (payload: any) => {
           const t = activeTournamentRef.current;
           if (!t || payload?.new?.id !== t.id) return;
+          version.current++;
           if (payload.new.status === "completed") {
             localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
             setActiveTournament(null);
@@ -282,7 +318,7 @@ export function useTournamentSession() {
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [user, loadTournament]);
+  }, [user, loadTournament, refreshPendingInvites]);
 
   // ── Start a new tournament (optionally with friend partners) ─────────────
   const startTournament = useCallback(
@@ -335,6 +371,7 @@ export function useTournamentSession() {
         );
       }
 
+      version.current++;
       localStorage.setItem(ACTIVE_TOURNAMENT_KEY, t.id);
       setActiveTournament(t);
       setTournamentGames([]);
@@ -344,97 +381,82 @@ export function useTournamentSession() {
   );
 
   // ── Link a game to the active tournament and advance/eliminate ───────────
+  // Works from the server's copy of the round and its games, because a teammate
+  // may have logged something this device hasn't heard about yet. Throws if the
+  // tournament can't be updated, so the caller can say so.
   const linkGame = useCallback(
     async (gameId: string, result: "win" | "loss"): Promise<LinkGameResult> => {
       if (!activeTournament) throw new Error("No active tournament");
-      const round = activeTournament.current_round as RoundKey;
+      const id = activeTournament.id;
 
-      // Refetch the tournament_games for this round so we get a server-truth
-      // game_number even if our local state is stale (e.g. partner just inserted)
-      const { data: serverRoundGames } = await supabase
+      const { data: current, error: curErr } = await supabase.from("tournaments").select("*").eq("id", id).single();
+      if (curErr) throw curErr;
+      const clear = () => {
+        version.current++;
+        localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
+        setActiveTournament(null);
+        setTournamentGames([]);
+        setParticipants([]);
+      };
+      if (current.status !== "active") {
+        clear();
+        throw new Error("That tournament has already ended.");
+      }
+      const round = current.current_round as RoundKey;
+
+      const { data: before, error: beforeErr } = await supabase
         .from("tournament_games")
         .select("*")
-        .eq("tournament_id", activeTournament.id)
+        .eq("tournament_id", id)
         .eq("round", round);
-      const gameNumber = (serverRoundGames?.length ?? 0) + 1;
+      if (beforeErr) throw beforeErr;
 
-      const { data: tgRow } = await supabase
+      const { data: tgRow, error: linkErr } = await supabase
         .from("tournament_games")
-        .insert({ tournament_id: activeTournament.id, game_id: gameId, round, game_number: gameNumber })
+        .insert({ tournament_id: id, game_id: gameId, round, game_number: (before?.length ?? 0) + 1 })
         .select()
         .single();
+      if (linkErr) throw linkErr;
+      setTournamentGames((prev) => (prev.some((tg) => tg.id === tgRow.id) ? prev : [...prev, tgRow]));
 
-      const newTournamentGames = tgRow ? [...tournamentGames, tgRow] : tournamentGames;
-      setTournamentGames(newTournamentGames);
-
-      if (isBo3(round)) {
-        const roundResults = newTournamentGames.filter((tg) => tg.round === round);
-        const roundGameIds = roundResults.map((tg) => tg.game_id);
-        const { data: roundGamesData } = await supabase
-          .from("games")
-          .select("id, result")
-          .in("id", roundGameIds);
-        const wins = (roundGamesData ?? []).filter((g) => g.result === "win").length;
-        const losses = (roundGamesData ?? []).filter((g) => g.result === "loss").length;
-
-        if (wins >= 2) {
-          const next = nextRound(round);
-          if (!next) {
-            await supabase
-              .from("tournaments")
-              .update({ status: "completed", outcome: "winner" })
-              .eq("id", activeTournament.id);
-            setActiveTournament(null);
-            localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
-            return { action: "champion" };
-          }
-          await supabase
-            .from("tournaments")
-            .update({ current_round: next })
-            .eq("id", activeTournament.id);
-          setActiveTournament((prev) => prev ? { ...prev, current_round: next } : prev);
-          return { action: "advanced", nextRound: next };
-        } else if (losses >= 2) {
-          await supabase
-            .from("tournaments")
-            .update({ status: "completed", outcome: "eliminated" })
-            .eq("id", activeTournament.id);
-          setActiveTournament(null);
-          localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
-          return { action: "eliminated", round };
-        } else {
-          return { action: "bo3_continue", wins, losses, round };
-        }
-      } else {
-        if (result === "win") {
-          const next = nextRound(round);
-          if (next) {
-            await supabase
-              .from("tournaments")
-              .update({ current_round: next })
-              .eq("id", activeTournament.id);
-            setActiveTournament((prev) => prev ? { ...prev, current_round: next } : prev);
-            return { action: "advanced", nextRound: next };
-          }
-          await supabase
-            .from("tournaments")
-            .update({ status: "completed", outcome: "winner" })
-            .eq("id", activeTournament.id);
-          setActiveTournament(null);
-          localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
+      // A blocked update comes back as zero rows, not as an error.
+      const update = async (values: { current_round?: RoundKey; status?: string; outcome?: string }) => {
+        const { data, error } = await supabase.from("tournaments").update(values).eq("id", id).select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("The tournament couldn't be updated.");
+      };
+      const advance = async (): Promise<LinkGameResult> => {
+        const next = nextRound(round);
+        if (!next) {
+          await update({ status: "completed", outcome: "winner" });
+          clear();
           return { action: "champion" };
-        } else {
-          await supabase
-            .from("tournaments")
-            .update({ status: "completed", outcome: "eliminated" })
-            .eq("id", activeTournament.id);
-          setActiveTournament(null);
-          localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
-          return { action: "eliminated", round };
         }
-      }
+        await update({ current_round: next });
+        version.current++;
+        setActiveTournament({ ...current, current_round: next });
+        return { action: "advanced", nextRound: next };
+      };
+      const eliminate = async (): Promise<LinkGameResult> => {
+        await update({ status: "completed", outcome: "eliminated" });
+        clear();
+        return { action: "eliminated", round };
+      };
+
+      if (!isBo3(round)) return result === "win" ? advance() : eliminate();
+
+      const { data: played, error: playedErr } = await supabase
+        .from("games")
+        .select("id, result")
+        .in("id", [...(before ?? []), tgRow].map((tg) => tg.game_id));
+      if (playedErr) throw playedErr;
+      const wins = (played ?? []).filter((g) => g.result === "win").length;
+      const losses = (played ?? []).filter((g) => g.result === "loss").length;
+      if (wins >= 2) return advance();
+      if (losses >= 2) return eliminate();
+      return { action: "bo3_continue", wins, losses, round };
     },
-    [activeTournament, tournamentGames]
+    [activeTournament]
   );
 
   // ── Accept / decline pending invite ──────────────────────────────────────
@@ -478,6 +500,7 @@ export function useTournamentSession() {
         .eq("tournament_id", activeTournament.id)
         .eq("user_id", user.id);
     }
+    version.current++;
     setActiveTournament(null);
     setTournamentGames([]);
     setParticipants([]);
