@@ -18,7 +18,7 @@ export default function TournamentBannerCard() {
         <CardContent className="py-3 px-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Trophy className="w-4 h-4 text-muted-foreground shrink-0" />
-            <p className="text-sm text-muted-foreground">Playing in a tournament?</p>
+            <p className="text-sm text-muted-foreground">Starting a tournament?</p>
           </div>
           <Button
             variant="outline"
@@ -27,7 +27,7 @@ export default function TournamentBannerCard() {
             onClick={() => setShowStart(true)}
           >
             <Trophy className="w-3 h-3" />
-            Start
+            Start new
           </Button>
         </CardContent>
       </Card>

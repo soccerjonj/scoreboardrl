@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => import("@/test/fakeSupabase"));
@@ -44,8 +44,9 @@ beforeEach(() => {
   db.tournament_games = [];
 });
 
+const Where = () => { const l = useLocation(); return <output>{l.pathname + l.search}</output>; };
 const openLog = async () => {
-  render(<MemoryRouter><LogGame /></MemoryRouter>);
+  render(<MemoryRouter><LogGame /><Where /></MemoryRouter>);
   await screen.findByText(/Tournament · 2v2 Soccar · Round 1/);
 };
 
@@ -72,6 +73,16 @@ describe("logging games in a tournament", () => {
     await screen.findByText(/Advancing/);
     expect(db.games[0].result).toBe("win");
     expect(run()).toMatchObject({ status: "active", outcome: null, current_round: "round_2" });
+  });
+
+  it("shows the finished run after a knockout instead of offering another", async () => {
+    await openLog();
+    await click("photo 2v2 loss");
+    await click("Save game");
+    await click("Close");
+    await screen.findByText("/tournaments?focus=t1");
+    expect(db.tournaments).toHaveLength(1);
+    expect(run()).toMatchObject({ status: "completed", outcome: "eliminated" });
   });
 
   it("keeps a ranked game out of the bracket", async () => {
@@ -101,9 +112,11 @@ describe("starting a tournament", () => {
     Object.assign(db.tournaments[0], { status: "completed", game_mode: "3v3", tournament_type: "rumble" });
     db.tournament_participants.push({ id: "p2", tournament_id: "t1", user_id: "kai", status: "joined" });
     db.friend_requests = [{ sender_id: "jon", receiver_id: "kai", status: "accepted" }];
+    db.tournaments[0].outcome = "eliminated";
     render(<MemoryRouter><StartTournamentSheet open onOpenChange={vi.fn()} /></MemoryRouter>);
     expect(await screen.findByRole("button", { name: "Kai" })).toHaveAttribute("aria-pressed", "true");
-    await click("Start 3v3 Rumble");
+    await screen.findByText(/you went out in Round 1. This starts a new one/);
+    await click("Start new 3v3 Rumble");
     await waitFor(() => expect(db.tournaments).toHaveLength(2));
     await waitFor(() => expect(db.notifications).toHaveLength(1));
     expect(run()).toMatchObject({ game_mode: "3v3", tournament_type: "rumble", status: "active" });

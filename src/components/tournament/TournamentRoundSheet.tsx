@@ -44,7 +44,8 @@ export default function TournamentRoundSheet({
     navigate("/dashboard");
   };
 
-  // We're already on the log page; closing the sheet clears it for the next game.
+  // We're already on the log page; closing the sheet clears it for the next
+  // game, or shows the finished run if this was the last one.
   const handleLogNext = () => onOpenChange(false);
 
   return (
@@ -140,8 +141,8 @@ export default function TournamentRoundSheet({
               </Button>
             </>
           ) : (
-            <Button variant="hero" className="w-full" onClick={handleDone}>
-              View Dashboard
+            <Button variant="hero" className="w-full" onClick={() => onOpenChange(false)}>
+              See your tournament
             </Button>
           )}
         </div>

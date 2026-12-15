@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, Trophy, User } from "lucide-react";
-import { useTournamentSession, TOURNAMENT_TYPE_LABELS } from "@/hooks/useTournamentSession";
-import type { GameMode, TournamentType } from "@/hooks/useTournamentSession";
+import { useTournamentSession, ROUND_LABELS, TOURNAMENT_TYPE_LABELS } from "@/hooks/useTournamentSession";
+import type { GameMode, RoundKey, TournamentType } from "@/hooks/useTournamentSession";
+import { isStale } from "@/lib/tournamentProgress";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,14 +37,19 @@ async function loadFriends(userId: string): Promise<FriendOption[]> {
 async function loadLastSetup(userId: string) {
   const { data } = await supabase
     .from("tournaments")
-    .select("id, game_mode, tournament_type")
+    .select("id, game_mode, tournament_type, status, outcome, current_round, created_at")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(1);
   const last = data?.[0];
   if (!last) return null;
   const { data: roster } = await supabase.from("tournament_participants").select("user_id").eq("tournament_id", last.id);
+  // Right after a run ends, say so: this sheet can look like the way back in.
+  const round = ROUND_LABELS[last.current_round as RoundKey];
+  const justEnded = last.status === "completed" && !isStale(last.created_at);
   return {
+    ended: !justEnded ? null : last.outcome === "winner" ? "You won your last tournament."
+      : last.outcome === "eliminated" ? `Your last tournament is over: you went out in ${round}.` : "Your last tournament is over.",
     mode: last.game_mode as GameMode,
     type: last.tournament_type as TournamentType,
     teammates: (roster ?? []).map((r) => r.user_id).filter((id) => id !== userId),
@@ -67,6 +73,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
   const [teammates, setTeammates] = useState<string[]>([]);
   const [friends, setFriends] = useState<FriendOption[] | null>(null);
   const [starting, setStarting] = useState(false);
+  const [ended, setEnded] = useState<string | null>(null);
   // Once you've picked something, the last-time defaults stay out of the way.
   const touched = useRef(false);
 
@@ -79,6 +86,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
       .then(([options, last]) => {
         if (cancelled) return;
         setFriends(options);
+        setEnded(last?.ended ?? null);
         if (!last || touched.current) return;
         const lastMode = MODES.includes(last.mode) ? last.mode : "2v2";
         setMode(lastMode);
@@ -124,10 +132,10 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
         <SheetHeader className="text-left">
           <SheetTitle className="flex items-center gap-2">
             <Trophy className="h-5 w-5 text-gold" aria-hidden />
-            Start a tournament
+            Start a new tournament
           </SheetTitle>
           <SheetDescription>
-            {isActive ? "This ends the tournament you have running now." : "Every game you log moves you through the bracket."}
+            {isActive ? "This ends the tournament you have running now." : ended ? `${ended} This starts a new one.` : "Every game you log moves you through the bracket."}
           </SheetDescription>
         </SheetHeader>
 
@@ -196,7 +204,7 @@ export default function StartTournamentSheet({ open, onOpenChange }: Props) {
 
         <Button variant="hero" size="lg" className="w-full shrink-0" onClick={start} disabled={starting}>
           {starting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Start {mode} {TOURNAMENT_TYPE_LABELS[type]}
+          Start new {mode} {TOURNAMENT_TYPE_LABELS[type]}
         </Button>
       </SheetContent>
     </Sheet>

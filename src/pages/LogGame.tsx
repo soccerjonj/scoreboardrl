@@ -788,9 +788,9 @@ const LogGame = () => {
           >
             <div className="flex items-center gap-2">
               <Trophy className="w-4 h-4 text-muted-foreground shrink-0" />
-              <span className="text-sm text-muted-foreground">Playing in a tournament?</span>
+              <span className="text-sm text-muted-foreground">Starting a tournament?</span>
             </div>
-            <span className="text-xs font-semibold text-primary shrink-0">Start Session →</span>
+            <span className="text-xs font-semibold text-primary shrink-0">Start new →</span>
           </button>
         )}
 
@@ -1452,7 +1452,14 @@ const LogGame = () => {
       <TournamentRoundSheet
         open={showRoundSheet}
         // The game is saved by now, so never leave it behind to be saved twice.
-        onOpenChange={(open) => { setShowRoundSheet(open); if (!open) resetForNextGame(); }}
+        // Once the run is over, show it: this page would offer to start another.
+        onOpenChange={(open) => {
+          setShowRoundSheet(open);
+          if (open) return;
+          resetForNextGame();
+          const ended = tournamentLinkResult?.action === "eliminated" || tournamentLinkResult?.action === "champion";
+          if (ended && loggedGame) navigate(`/tournaments?focus=${loggedGame.tournamentId}`);
+        }}
         linkResult={tournamentLinkResult}
         bracketRounds={tournamentBracketRounds}
         outcome={tournamentLinkResult?.action === "champion" ? "winner" : tournamentLinkResult?.action === "eliminated" ? "eliminated" : null}
