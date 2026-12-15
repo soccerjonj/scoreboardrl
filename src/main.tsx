@@ -4,18 +4,12 @@ import App from "./App.tsx";
 import "./index.css";
 
 const RECOVERY_KEY = "vite_chunk_error_reloaded_at";
-const RECOVERY_TTL_MS = 30_000; // a recovery flag older than 30s is stale; allow another reload
+const RECOVERY_TTL_MS = 30_000;
 
-// On fresh page loads, clear stale recovery flags so the auto-reload mechanism
-// keeps working across visits (sessionStorage is per-tab and previously could
-// pin a tab into "no more reloads" forever after a single chunk error).
-const stamp = sessionStorage.getItem(RECOVERY_KEY);
-if (stamp && Date.now() - Number(stamp) > RECOVERY_TTL_MS) {
-  sessionStorage.removeItem(RECOVERY_KEY);
-}
-
+// Reload at most once every 30s: enough to pick up each new release in a
+// long-open tab, without looping if the reload doesn't help.
 const attemptRecoverFromChunkError = () => {
-  if (!sessionStorage.getItem(RECOVERY_KEY)) {
+  if (Date.now() - Number(sessionStorage.getItem(RECOVERY_KEY) ?? 0) > RECOVERY_TTL_MS) {
     sessionStorage.setItem(RECOVERY_KEY, String(Date.now()));
     window.location.reload();
   }

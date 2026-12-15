@@ -23,8 +23,13 @@ const DAILY_PARSE_LIMIT = 100;
 // Google retired gemini-2.5-flash on 1 Dec 2026 and quietly sends its traffic to
 // 3.5 Flash-Lite. Naming the model means it only changes when we change it: set
 // the SCOREBOARD_MODEL secret to try another without redeploying. The second one
-// is used if the first is unavailable.
-const MODELS = [Deno.env.get("SCOREBOARD_MODEL") || "gemini-3.5-flash-lite", "gemini-3.6-flash"];
+// is used when the first is busy; left to itself it thinks for 40 seconds.
+const MODELS = [
+  { name: Deno.env.get("SCOREBOARD_MODEL") || "gemini-3.5-flash-lite", thinking: "minimal" },
+  { name: "gemini-3.6-flash", thinking: "low" },
+];
+// Change this with the instructions below, so old readings aren't reused.
+const PROMPT_VERSION = 2;
 
 // The app shrinks photos to well under this before sending them.
 const MAX_IMAGE_CHARS = 7_000_000; // about 5 MB
@@ -126,7 +131,7 @@ Deno.serve(async (req) => {
     let imageHash: string | null = null;
     if (admin) {
       try {
-        imageHash = await sha256Hex(`${image_base64}|${user_rl_name}|${MODELS[0]}`);
+        imageHash = await sha256Hex(`${image_base64}|${user_rl_name}|${MODELS[0].name}|${PROMPT_VERSION}`);
         const { data: cached } = await admin
           .from("parse_cache")
           .select("result")
@@ -161,12 +166,12 @@ Deno.serve(async (req) => {
 
 RULES:
 1. Strip club tags in [brackets] from player names entirely.
-2. Blue team is on top, Orange team on bottom.
+2. A team's colour is the colour of its player rows (or its name, when that is BLUE or ORANGE). The winners are listed first, so either colour can be on top. Rows of players who left turn dark; that team is the other colour. Never assume the top team is blue.
 3. Each row: Name, Score, Goals, Assists, Saves, Shots. Read whatever number is in the last column as "shots". Set "damage" to null always.
    MVP has a star/crown icon.
 4. Count players per team to determine game_mode: 1→"1v1", 2→"2v2", 3→"3v3", 4→"4v4".
 5. game_type is "competitive" if ANY rank/MMR/division info appears at the bottom. Otherwise "casual".
-6. ${user_rl_name ? `result: "win" if "${user_rl_name}"'s team has more goals, "loss" otherwise. If that player isn't on the scoreboard, judge for the blue team.` : 'Set result to "win" or "loss" based on which team has more goals for the top (blue) team.'}
+6. ${user_rl_name ? `result: "win" if "${user_rl_name}"'s team has more goals, "loss" otherwise. If that player isn't on the scoreboard, judge for the blue team.` : 'Set result to "win" or "loss" based on whether the blue team has more goals.'}
 7. division_change: Always return "none". Division changes are computed server-side by comparing new_rank_tier against the stored rank.
 8. MMR: two numbers left of each player avatar — [mmr_change] [mmr]. Set to null if not visible.
 9. new_rank_tier + new_rank_division: Read the CURRENT TIER shown at the bottom of the screen AFTER the match (e.g. "CURRENT TIER: PLATINUM III"). This is the rank the player IS NOW at. Use the same mapping as rule 10. Set both to null if not visible.
@@ -222,16 +227,19 @@ Return ONLY valid JSON with no extra text or markdown:
 
     // Retry rate limits (429) and server errors with backoff, then try the
     // second model. Google's own error text stays in the logs.
-    for (const [m, model] of MODELS.entries()) {
-      const tries = m === 0 ? 3 : 2;
-      for (let attempt = 1; attempt <= tries && !response; attempt++) {
+    for (const { name: model, thinking } of MODELS) {
+      for (let attempt = 1; attempt <= 2 && !response; attempt++) {
         let res: Response | null = null;
         try {
           res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
             method: "POST",
             // In a header, not the URL: URLs end up in error messages and logs.
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-            body: JSON.stringify(geminiBody),
+            body: JSON.stringify({
+              ...geminiBody,
+              generationConfig: { ...geminiBody.generationConfig, thinkingConfig: { thinkingLevel: thinking } },
+            }),
+            signal: AbortSignal.timeout(25_000),
           });
         } catch (e) {
           console.error(`${model} attempt ${attempt}: ${e instanceof Error ? e.name : "network error"}`);
@@ -245,7 +253,7 @@ Return ONLY valid JSON with no extra text or markdown:
 
         const retryable = !res || res.status === 429 || res.status >= 500;
         if (!retryable) break;
-        if (attempt < tries) {
+        if (attempt < 2) {
           // Respect Retry-After (seconds) when present, else back off. Jitter
           // stops many failures retrying on the same tick.
           const retryAfter = Number(res?.headers.get("retry-after"));
