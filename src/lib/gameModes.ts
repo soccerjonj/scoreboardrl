@@ -24,6 +24,14 @@ export const EXTRA_MODE_LABELS: Partial<Record<GameMode, string>> = {
   "4v4":          "4v4",
 };
 
+/** In-game tournament playlists (`tournament_type`) */
+export const TOURNAMENT_TYPE_LABELS = {
+  soccar: "Soccar",
+  pentathlon: "Pentathlon",
+  heatseeker: "Heatseeker",
+  rumble: "Rumble",
+} as const;
+
 /** Modes where scoreboard shows "Damage" instead of "Shots" */
 export const DAMAGE_MODES: GameMode[] = ["dropshot_3v3"];
 

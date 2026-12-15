@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import RecentTournaments, { type RecentTournament } from "@/components/profile/RecentTournaments";
 import type { PlayerMatchTarget } from "@/lib/playerMatch";
 import {
-  compareSquad, leader, mmrSplit, playType, splits, stepsUp, tally, teamStats, timeOfDay, weekday, withWithout,
+  bestFinish, compareSquad, leader, mmrSplit, playType, splits, stepsUp, tally, teamStats, timeOfDay, tournamentRuns, weekday, withWithout,
   type CompareGroup, type CompareRow, type Lift, type Split,
 } from "@/lib/compare";
 import { TIME_BUCKETS, WEEKDAYS, lineups, squadRows, type Row, type SquadMember } from "@/lib/statsEngine";
@@ -88,7 +90,7 @@ export default function CompareView({ rows, allRows, everyRows, members, names, 
       {tab === "when" ? (
         <WhenTables rows={rows} everyRows={everyRows} members={members} labels={labels} />
       ) : tab === "together" ? (
-        <Together rows={rows} allRows={allRows} members={members} names={names} labels={labels} me={me} loadTeammate={loadTeammate} />
+        <Together rows={rows} allRows={allRows} everyRows={everyRows} members={members} names={names} labels={labels} me={me} loadTeammate={loadTeammate} />
       ) : (
         <div className="space-y-3">
           {tab === "all"
@@ -271,8 +273,8 @@ function SplitTable({ title, note, data, labels }: { title: string; note: string
 
 const listNames = (xs: string[]) => xs.join(" and ");
 
-function Together({ rows, allRows, members, names, labels, me, loadTeammate }: {
-  rows: Row[]; allRows: Row[]; members: SquadMember[]; names: Record<string, string>; labels: string[];
+function Together({ rows, allRows, everyRows, members, names, labels, me, loadTeammate }: {
+  rows: Row[]; allRows: Row[]; everyRows: Row[]; members: SquadMember[]; names: Record<string, string>; labels: string[];
   me?: PlayerMatchTarget; loadTeammate?: Props["loadTeammate"];
 }) {
   const [theirs, setTheirs] = useState<Record<string, Row[] | "failed">>({});
@@ -365,6 +367,43 @@ function Together({ rows, allRows, members, names, labels, me, loadTeammate }: {
           </Panel>
         </div>
       )}
+
+      {me?.userId && <TournamentsTogether rows={everyRows} members={members} userId={me.userId} />}
+    </div>
+  );
+}
+
+/** Every tournament with at least one game where the whole squad was on your team. */
+function TournamentsTogether({ rows, members, userId }: { rows: Row[]; members: SquadMember[]; userId: string }) {
+  const runs = useMemo(() => tournamentRuns(squadRows(rows, members)), [rows, members]);
+  const [loaded, setLoaded] = useState<RecentTournament[] | "failed" | null>(null);
+  useEffect(() => {
+    if (!runs.length) return;
+    let live = true;
+    setLoaded(null);
+    supabase
+      .from("tournaments")
+      .select("id, game_mode, tournament_type, status, outcome, current_round, created_at")
+      .in("id", runs.slice(0, 200).map((r) => r.id)) // ids go in the URL, which has a length limit
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => { if (live) setLoaded(error ? "failed" : ((data ?? []) as RecentTournament[])); });
+    return () => { live = false; };
+  }, [runs]);
+
+  if (!runs.length) return null;
+  const list = Array.isArray(loaded) ? loaded : [];
+  const games = runs.reduce((a, r) => a + r.games, 0);
+  const wins = runs.reduce((a, r) => a + r.wins, 0);
+  const titles = list.filter((t) => t.outcome === "winner").length;
+  return (
+    <div className="space-y-2">
+      <Tiles title="Tournaments together" items={[
+        { label: "Entered", value: String(runs.length), note: titles ? `${titles} won` : "all time" },
+        { label: "Games", value: `${wins}–${games - wins}`, note: pct(wins / games) },
+        { label: "Best finish", value: <span className="font-sans text-sm leading-7">{bestFinish(list) ?? "–"}</span>, note: loaded === null ? "loading" : "all time" },
+      ]} />
+      {loaded === "failed" && <p className="text-xs text-muted-foreground">Couldn't load the tournament list. Try again in a moment.</p>}
+      {list.length > 0 && <RecentTournaments tournaments={list} profileUserId={userId} isOwnProfile hideHeader />}
     </div>
   );
 }

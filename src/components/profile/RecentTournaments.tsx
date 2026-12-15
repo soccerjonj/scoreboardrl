@@ -55,6 +55,8 @@ type Props = {
   /** The profile owner's user_id — used to center team-stats on their team. */
   profileUserId: string;
   isOwnProfile: boolean;
+  /** The list only, for places that show their own heading and totals. */
+  hideHeader?: boolean;
 };
 
 /**
@@ -66,7 +68,7 @@ type Props = {
  * on recent games), navigation still goes to /stats?view=tournaments where
  * the dedicated panel lives.
  */
-export default function RecentTournaments({ tournaments, profileUserId, isOwnProfile }: Props) {
+export default function RecentTournaments({ tournaments, profileUserId, isOwnProfile, hideHeader }: Props) {
   const [showAll, setShowAll] = useState(false);
 
   if (tournaments.length === 0) {
@@ -89,7 +91,7 @@ export default function RecentTournaments({ tournaments, profileUserId, isOwnPro
 
   return (
     <div className="space-y-1.5">
-      <div className="px-0.5 flex items-center justify-between">
+      {!hideHeader && <div className="px-0.5 flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Trophy className="w-3.5 h-3.5 text-gold" />
           Tournaments
@@ -98,7 +100,7 @@ export default function RecentTournaments({ tournaments, profileUserId, isOwnPro
           {tournaments.length} entered
           {wins > 0 && <span className="text-gold font-bold"> · {wins} {wins === 1 ? "win" : "wins"}</span>}
         </p>
-      </div>
+      </div>}
 
       <div className="space-y-2">
         {visible.map((t) => (

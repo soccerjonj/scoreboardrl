@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildTarget } from "@/lib/playerMatch";
 import { toRows, type EGame, type EPlayer } from "@/lib/statsEngine";
-import { compareSquad, leader, longestRun, mmrSplit, playType, quantile, splits, stepsUp, tally, teamStats, withWithout } from "./compare";
+import { bestFinish, compareSquad, leader, longestRun, mmrSplit, playType, quantile, splits, stepsUp, tally, teamStats, tournamentRuns, withWithout } from "./compare";
 
 const ME = buildTarget("me", ["Me"]);
 const KAI = { key: "kai", target: buildTarget("kai", ["Kai"]) };
@@ -111,5 +111,20 @@ describe("together vs apart", () => {
     const rows = rowsOf([g(500, 100), g(500, 100), g(100, 500), g(100, 500)]);
     expect(stepsUp(rows, [KAI], 2)).toEqual([{ games: 2, rate: 1 }, { games: 2, rate: 1 }]);
     expect(stepsUp(rows, [KAI])).toEqual([null, null]);
+  });
+});
+
+describe("tournaments", () => {
+  it("groups games into runs with a record, newest first", () => {
+    const line = [p("Me", "blue"), p("Kai", "blue")];
+    const t = (id: string) => ({ tournament_games: [{ tournament_id: id }] }) as Partial<EGame>;
+    const rows = rowsOf([game(true, line, opp(), t("a")), game(false, line, opp(), t("a")), game(true, line, opp()), game(true, line, opp(), t("b"))]);
+    expect(tournamentRuns(rows)).toEqual([{ id: "b", games: 1, wins: 1 }, { id: "a", games: 2, wins: 1 }]);
+  });
+  it("names the best finish, ignoring runs still going", () => {
+    const run = (current_round: string, outcome: string | null = "eliminated", status = "completed") => ({ current_round, outcome, status });
+    expect(bestFinish([run("round_2"), run("semi_final"), run("final", null, "active")])).toBe("Semi-final");
+    expect(bestFinish([run("round_2"), run("final", "winner")])).toBe("Champions");
+    expect(bestFinish([run("final", null, "active")])).toBeNull();
   });
 });

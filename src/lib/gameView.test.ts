@@ -44,6 +44,9 @@ describe("helpers", () => {
     expect(modeLabelOf({ game_mode: "2v2", game_type: "competitive" })).toBe("2v2 ranked");
     expect(modeLabelOf({ game_mode: "2v2", game_type: "casual" })).toBe("2v2 casual");
     expect(modeLabelOf({ game_mode: "3v3", game_type: "tournament", tournament_type: "soccar" })).toBe("3v3 tournament");
+    expect(modeLabelOf({ game_mode: "3v3", game_type: "tournament", tournament_type: "rumble" })).toBe("3v3 Rumble tournament");
+    expect(modeLabelOf({ game_mode: "rumble_3v3", game_type: "tournament", tournament_type: "rumble" })).toBe("3v3 Rumble tournament");
+    expect(modeLabelOf({ game_mode: "2v2", game_type: "tournament", tournament_type: null })).toBe("2v2 tournament");
   });
   it("averages per mode and flags personal bests after 10 games", () => {
     const games = Array.from({ length: 10 }, (_, i) => g(`g${i}`, "2026-12-01T12:00:00", "win", [p("Me", "blue", { score: 100 + i * 10, goals: 0, saves: 0 })]));

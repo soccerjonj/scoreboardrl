@@ -8,6 +8,13 @@ import { FRIENDS, ME, fakeRows } from "./fixtures";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-me" }, loading: false }) }));
 
+const TOURNAMENTS = [{ id: "t1", game_mode: "2v2", tournament_type: "rumble", status: "completed", outcome: "eliminated", current_round: "semi_final", created_at: "2026-12-01T20:00:00Z" }];
+vi.mock("@/integrations/supabase/client", () => {
+  const q: Record<string, unknown> = { then: (f: (r: unknown) => unknown) => Promise.resolve({ data: TOURNAMENTS, error: null }).then(f) };
+  for (const m of ["select", "in", "order", "eq"]) q[m] = () => q;
+  return { supabase: { from: () => q } };
+});
+
 // Recharts measures its container; jsdom has no layout, so stub ResizeObserver.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
@@ -86,6 +93,16 @@ describe("Stats views", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Together" }));
     expect(await screen.findByText(/Couldn't load Kai's games/)).toBeInTheDocument();
     expect(loads).toBe(1);
+  });
+
+  it("Squad lists the tournaments you played together", async () => {
+    let tagged = 0;
+    const withRun = rows.map((r) => (r.mates.some((m) => m.player_name === "Kai") && tagged++ < 3 ? { ...r, game: { ...r.game, tournament_games: [{ tournament_id: "t1" }] } } : r));
+    render(<MemoryRouter><SquadView rows={withRun} everyRows={withRun} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} games={{ subject: ME, rlName: null }} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("tab", { name: "Together" }));
+    expect(screen.getByText("Tournaments together")).toBeInTheDocument();
+    expect(await screen.findByText("Semi-final")).toBeInTheDocument();
+    expect(screen.getByText("2v2 Rumble")).toBeInTheDocument();
   });
 
   it("Records shows personal bests", () => {

@@ -350,3 +350,31 @@ export function stepsUp(rows: Row[], members: SquadMember[], min = 5): Array<{ g
     return { games: hit.length, rate: count(hit, (r) => linesOf(r)[i].score > usual.get(r.game.game_mode)![i]) / hit.length };
   });
 }
+
+// ── Tournaments ────────────────────────────────────────────────────────────
+
+/** Tournaments these games belong to, newest first, with the record in them. */
+export function tournamentRuns(rows: Row[]): Array<{ id: string; games: number; wins: number }> {
+  const runs = new Map<string, { id: string; games: number; wins: number; last: number }>();
+  for (const r of rows) {
+    for (const t of (r.game as { tournament_games?: Array<{ tournament_id: string }> | null }).tournament_games ?? []) {
+      const run = runs.get(t.tournament_id) ?? { id: t.tournament_id, games: 0, wins: 0, last: 0 };
+      run.games++;
+      if (r.win) run.wins++;
+      run.last = Math.max(run.last, r.at);
+      runs.set(t.tournament_id, run);
+    }
+  }
+  return [...runs.values()].sort((a, b) => b.last - a.last).map(({ id, games, wins }) => ({ id, games, wins }));
+}
+
+const ROUNDS = [["round_1", "Round 1"], ["round_2", "Round 2"], ["quarter_final", "Quarter-final"], ["semi_final", "Semi-final"], ["final", "Final"]] as const;
+
+/** Furthest round reached in finished runs: "Champions", or the round you went out in. */
+export function bestFinish(runs: Array<{ status: string; outcome: string | null; current_round: string }>): string | null {
+  const done = runs.filter((t) => t.status !== "active");
+  if (!done.length) return null;
+  if (done.some((t) => t.outcome === "winner")) return "Champions";
+  const i = Math.max(...done.map((t) => ROUNDS.findIndex(([k]) => k === t.current_round)));
+  return i < 0 ? null : ROUNDS[i][1];
+}

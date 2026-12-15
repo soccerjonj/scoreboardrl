@@ -6,7 +6,7 @@
  */
 import { differenceInCalendarDays, format } from "date-fns";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
-import { getGameCategory, EXTRA_MODE_LABELS, type GameCategory } from "@/lib/gameModes";
+import { getGameCategory, isExtraMode, EXTRA_MODE_LABELS, TOURNAMENT_TYPE_LABELS, type GameCategory } from "@/lib/gameModes";
 import { SESSION_GAP_MS } from "@/lib/session";
 
 export type GPlayer = {
@@ -65,7 +65,13 @@ export const modeName = (mode: string): string =>
 export function modeLabelOf(g: Pick<GGame, "game_mode" | "game_type" | "tournament_type">): string {
   const cat = getGameCategory(g);
   const base = modeName(g.game_mode);
-  if (cat === "tournament" || cat === "special_tournament") return `${base} tournament`;
+  if (cat === "tournament" || cat === "special_tournament") {
+    // Soccar is the default; name the others ("3v3 Rumble tournament") unless
+    // the mode already does.
+    const type = g.tournament_type;
+    const named = type && type !== "soccar" && !isExtraMode(g.game_mode);
+    return `${base}${named ? ` ${TOURNAMENT_TYPE_LABELS[type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? type}` : ""} tournament`;
+  }
   if (cat === "casual") return `${base} casual`;
   if (cat === "competitive") return `${base} ranked`;
   return base;

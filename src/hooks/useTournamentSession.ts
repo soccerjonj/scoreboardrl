@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { TOURNAMENT_TYPE_LABELS } from "@/lib/gameModes";
 import type { Database } from "@/integrations/supabase/types";
 
 export type TournamentType = "soccar" | "pentathlon" | "heatseeker" | "rumble";
@@ -35,12 +36,7 @@ export const ROUND_SHORT: Record<RoundKey, string> = {
   final: "F",
 };
 
-export const TOURNAMENT_TYPE_LABELS: Record<TournamentType, string> = {
-  soccar: "Soccar",
-  pentathlon: "Pentathlon",
-  heatseeker: "Heatseeker",
-  rumble: "Rumble",
-};
+export { TOURNAMENT_TYPE_LABELS };
 
 const BO3_ROUNDS: RoundKey[] = ["semi_final", "final"];
 const ACTIVE_TOURNAMENT_KEY = "activeTournamentId";
