@@ -1,8 +1,8 @@
 /**
  * prune-screenshots
  * ─────────────────
- * Deletes screenshot objects from the `screenshots` bucket for games older
- * than the retention window, and clears the corresponding `games.screenshot_url`
+ * Deletes scoreboard photos (from the private `scoreboards` bucket, or the
+ * public `screenshots` one for older games) for games older than the retention window, and clears the corresponding `games.screenshot_url`
  * column so the DB no longer holds a dangling URL.
  *
  * Why we run this
@@ -70,7 +70,18 @@ const json = (status: number, body: unknown) =>
 
 const DEFAULT_RETENTION_DAYS = 30;
 const DEFAULT_BATCH_SIZE     = 200;
-const BUCKET                  = "screenshots";
+const BUCKET                  = "screenshots"; // profile pictures and older photos
+const PRIVATE_BUCKET          = "scoreboards";
+
+/** The file behind a game's screenshot_url, only if it's in that player's own folder. */
+function photoFile(saved: string, owner: string): { bucket: string; path: string } | null {
+  const marker = `/storage/v1/object/public/${BUCKET}/`;
+  const i = saved.indexOf(marker);
+  const file = saved.startsWith(`${PRIVATE_BUCKET}/`)
+    ? { bucket: PRIVATE_BUCKET, path: saved.slice(PRIVATE_BUCKET.length + 1) }
+    : i === -1 ? null : { bucket: BUCKET, path: saved.slice(i + marker.length) };
+  return file?.path.startsWith(`${owner}/`) ? file : null;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -136,47 +147,38 @@ Deno.serve(async (req) => {
 
     batches += 1;
 
-    // Build the storage paths. screenshot_url is the public URL emitted by
-    //   supabase.storage.from("screenshots").getPublicUrl(path)
-    // → "<SUPABASE_URL>/storage/v1/object/public/screenshots/<path>"
-    // We want just the trailing `<path>` portion to pass to .remove().
+    // Unrecognised values have no file to delete but are still cleared below,
+    // so they aren't picked up again.
     const ids: string[] = [];
-    const paths: string[] = [];
-    for (const r of rows) {
-      const url = (r as any).screenshot_url as string | null;
-      if (!url) continue;
-      const marker = `/storage/v1/object/public/${BUCKET}/`;
-      const idx = url.indexOf(marker);
-      if (idx === -1) {
-        // URL shape we don't recognise — skip the file delete but still
-        // clear the column below so we don't keep retrying it.
-        ids.push((r as any).id);
-        continue;
-      }
-      ids.push((r as any).id);
-      // Only ever delete from the uploader's own folder.
-      const path = url.slice(idx + marker.length);
-      if (path.startsWith(`${(r as any).created_by}/`)) paths.push(path);
+    const paths: Record<string, string[]> = { [BUCKET]: [], [PRIVATE_BUCKET]: [] };
+    for (const r of rows as Array<{ id: string; created_by: string; screenshot_url: string }>) {
+      ids.push(r.id);
+      const file = photoFile(r.screenshot_url, r.created_by);
+      if (file) paths[file.bucket].push(file.path);
     }
+    const count = paths[BUCKET].length + paths[PRIVATE_BUCKET].length;
 
     if (dryRun) {
       // Don't mutate anything — just count
-      deleted += paths.length;
+      deleted += count;
       cleared += ids.length;
       // Avoid infinite loop in dry-run by exiting after one batch
       break;
     }
 
-    if (paths.length > 0) {
-      const { error: rmErr } = await admin.storage.from(BUCKET).remove(paths);
+    let failed = false;
+    for (const [bucket, files] of Object.entries(paths)) {
+      if (files.length === 0) continue;
+      const { error: rmErr } = await admin.storage.from(bucket).remove(files);
       if (rmErr) {
-        errors.push(`storage.remove (batch ${batches}): ${rmErr.message}`);
-        // Continue — clearing the DB column is still useful so we don't keep
-        // selecting these rows on every run.
+        errors.push(`${bucket} remove (batch ${batches}): ${rmErr.message}`);
+        failed = true;
       } else {
-        deleted += paths.length;
+        deleted += files.length;
       }
     }
+    // Keep the links so tomorrow's run tries these files again.
+    if (failed) break;
 
     if (ids.length > 0) {
       const { error: updErr } = await admin
