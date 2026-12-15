@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
       admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
     }
 
-    // Identify the caller. Anonymous calls still parse but skip both limits.
+    // Identify the caller. The public anon key is a valid JWT too, so the
+    // platform check alone would let signed-out scripts past the limits below.
     let userId: string | null = null;
     const authHeader = req.headers.get("authorization");
     const jwt = authHeader?.replace("Bearer ", "");
@@ -63,22 +64,23 @@ Deno.serve(async (req) => {
       const { data: { user } } = await admin.auth.getUser(jwt);
       userId = user?.id ?? null;
     }
+    if (!admin || !userId) {
+      return fail("Please sign in again to read a scoreboard photo.");
+    }
 
     // ── Per-user rate limit ─────────────────────────────────────────────────────
     // Stops one person (or a script) from hammering the shared Gemini key and
     // 429-ing everyone else during a spike. The daily cap is separate.
-    if (admin && userId) {
-      const { data: rl } = await admin.rpc("check_parse_rate", {
-        p_user_id: userId,
-        p_limit: 12,
-        p_window_seconds: 60,
+    const { data: rl } = await admin.rpc("check_parse_rate", {
+      p_user_id: userId,
+      p_limit: 12,
+      p_window_seconds: 60,
+    });
+    if (rl && rl.allowed === false) {
+      return ok({
+        error: "rate_limited",
+        message: "You're parsing too fast — wait a few seconds and tap Retry parse.",
       });
-      if (rl && rl.allowed === false) {
-        return ok({
-          error: "rate_limited",
-          message: "You're parsing too fast — wait a few seconds and tap Retry parse.",
-        });
-      }
     }
 
     // ── Cross-session parse cache ────────────────────────────────────────────────
@@ -103,18 +105,16 @@ Deno.serve(async (req) => {
     // ── Daily cap ────────────────────────────────────────────────────────────────
     // parse_usage.month is a plain date column keyed with user_id. Keying it by
     // the current UTC day gives a daily counter without a migration.
-    if (admin && userId) {
-      const { data: usage } = await admin.rpc("increment_parse_count", {
-        p_user_id: userId,
-        p_month: new Date().toISOString().slice(0, 10),
-        p_quota: DAILY_PARSE_LIMIT,
+    const { data: usage } = await admin.rpc("increment_parse_count", {
+      p_user_id: userId,
+      p_month: new Date().toISOString().slice(0, 10),
+      p_quota: DAILY_PARSE_LIMIT,
+    });
+    if (usage && !usage.allowed) {
+      return ok({
+        error: "daily_limit",
+        message: `That's ${DAILY_PARSE_LIMIT} photos today, which is the daily limit. It resets at midnight UTC. You can still enter games manually.`,
       });
-      if (usage && !usage.allowed) {
-        return ok({
-          error: "daily_limit",
-          message: `That's ${DAILY_PARSE_LIMIT} photos today, which is the daily limit. It resets at midnight UTC. You can still enter games manually.`,
-        });
-      }
     }
 
     const prompt = `You are a Rocket League scoreboard parser. Extract all player stats AND match metadata from this screenshot.
