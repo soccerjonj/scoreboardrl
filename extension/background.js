@@ -54,22 +54,6 @@ async function supabasePost(path, body, jwt) {
   return res.json();
 }
 
-async function checkProTier(jwt, userId) {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/subscriptions?user_id=eq.${userId}&select=tier`,
-    {
-      headers: {
-        "apikey": SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${jwt}`,
-      },
-    }
-  );
-  if (!res.ok) return false;
-  const data = await res.json();
-  const tier = data?.[0]?.tier;
-  return tier === "pro" || tier === "lifetime";
-}
-
 // ── Game logging ─────────────────────────────────────────────────────────────
 
 async function logGame(winnerTeamNum) {
@@ -79,19 +63,6 @@ async function logGame(winnerTeamNum) {
 
   if (!jwt || !userId || !rlName) {
     console.warn("[ScoreboardRL] Not signed in — skipping auto-log");
-    return;
-  }
-
-  // Check Pro tier before logging
-  const isPro = await checkProTier(jwt, userId);
-  if (!isPro) {
-    console.warn("[ScoreboardRL] Free tier — PC Companion requires Pro");
-    chrome.notifications.create({
-      type: "basic",
-      iconUrl: "icons/icon48.png",
-      title: "ScoreboardRL",
-      message: "PC auto-logging requires a Pro subscription.",
-    });
     return;
   }
 

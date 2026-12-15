@@ -16,7 +16,9 @@ const fail = (message: string) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const TIER_QUOTAS: Record<string, number> = { free: 100, pro: 1000, lifetime: Infinity };
+// Flat abuse cap, the same for everyone. It sits well above what a person can
+// play in a day; it exists so one account can't drain the shared Gemini quota.
+const DAILY_PARSE_LIMIT = 100;
 
 async function sha256Hex(input: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
     const { image_base64, user_rl_name, mime_type } = body;
     if (!image_base64) return fail("No image provided");
 
-    // ── Admin client (service role) — used for rate-limit, quota and cache ──────
+    // ── Admin client (service role) — used for rate-limit, daily cap and cache ──────
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     let admin: any = null;
@@ -53,7 +55,7 @@ Deno.serve(async (req) => {
       admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
     }
 
-    // Identify the caller. Anonymous calls still parse but skip quota/rate-limit.
+    // Identify the caller. Anonymous calls still parse but skip both limits.
     let userId: string | null = null;
     const authHeader = req.headers.get("authorization");
     const jwt = authHeader?.replace("Bearer ", "");
@@ -64,7 +66,7 @@ Deno.serve(async (req) => {
 
     // ── Per-user rate limit ─────────────────────────────────────────────────────
     // Stops one person (or a script) from hammering the shared Gemini key and
-    // 429-ing everyone else during a spike. The monthly quota is separate.
+    // 429-ing everyone else during a spike. The daily cap is separate.
     if (admin && userId) {
       const { data: rl } = await admin.rpc("check_parse_rate", {
         p_user_id: userId,
@@ -81,7 +83,7 @@ Deno.serve(async (req) => {
 
     // ── Cross-session parse cache ────────────────────────────────────────────────
     // Identical image + player name → return the previously parsed result for
-    // free (no Gemini call, no quota burn). Keyed on a hash of both because the
+    // free (no Gemini call, no daily-cap burn). Keyed on a hash of both because the
     // win/loss result depends on user_rl_name.
     let imageHash: string | null = null;
     if (admin) {
@@ -98,26 +100,20 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ── Monthly quota ────────────────────────────────────────────────────────────
+    // ── Daily cap ────────────────────────────────────────────────────────────────
+    // parse_usage.month is a plain date column keyed with user_id. Keying it by
+    // the current UTC day gives a daily counter without a migration.
     if (admin && userId) {
-      const { data: sub } = await admin
-        .from("subscriptions")
-        .select("tier")
-        .eq("user_id", userId)
-        .single();
-      const tier = sub?.tier ?? "free";
-      const quota = TIER_QUOTAS[tier] ?? 100;
-      if (isFinite(quota)) {
-        const today = new Date();
-        const monthStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
-        const { data: usage } = await admin.rpc("increment_parse_count", {
-          p_user_id: userId,
-          p_month: monthStr,
-          p_quota: quota,
+      const { data: usage } = await admin.rpc("increment_parse_count", {
+        p_user_id: userId,
+        p_month: new Date().toISOString().slice(0, 10),
+        p_quota: DAILY_PARSE_LIMIT,
+      });
+      if (usage && !usage.allowed) {
+        return ok({
+          error: "daily_limit",
+          message: `That's ${DAILY_PARSE_LIMIT} photos today, which is the daily limit. It resets at midnight UTC. You can still enter games manually.`,
         });
-        if (usage && !usage.allowed) {
-          return ok({ error: "quota_exceeded", used: usage.count, quota });
-        }
       }
     }
 

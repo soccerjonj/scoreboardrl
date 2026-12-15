@@ -1,12 +1,8 @@
-import { Home, PlusCircle, Users, User, Bell, BarChart2, Trophy, Zap, Settings } from "lucide-react";
+import { Home, PlusCircle, Users, User, Bell, BarChart2, Trophy, Settings } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/hooks/useNotifications";
 import Logo from "@/components/ui/Logo";
-import { useQuota } from "@/hooks/useQuota";
-import { useState } from "react";
-import UpgradeSheet from "@/components/billing/UpgradeSheet";
 
 const tabs = [
   { to: "/dashboard",   label: "Home",        icon: Home },
@@ -21,11 +17,8 @@ const FRIEND_PROFILE_RE = /^\/profile\/.+/;
 const TopNav = () => {
   const location = useLocation();
     const { unreadCount } = useNotifications();
-  const quota = useQuota();
-  const [showUpgrade, setShowUpgrade] = useState(false);
 
   return (
-    <>
     <header className="hidden md:block sticky top-0 z-50 border-b border-border bg-background">
       <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
         <NavLink to="/dashboard"><Logo size="md" /></NavLink>
@@ -59,17 +52,6 @@ const TopNav = () => {
         </nav>
 
         <div className="flex items-center gap-1">
-          {quota.tier === "free" && !quota.isLoading && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowUpgrade(true)}
-              className="gap-1.5 text-muted-foreground hover:text-foreground text-xs px-2.5"
-            >
-              <Zap className="w-3.5 h-3.5 text-primary" />
-              Go Pro
-            </Button>
-          )}
           <NavLink
             to="/notifications"
             className={cn(
@@ -105,14 +87,6 @@ const TopNav = () => {
         </div>
       </div>
     </header>
-    <UpgradeSheet
-      open={showUpgrade}
-      onOpenChange={setShowUpgrade}
-      currentTier={quota.tier}
-      parsesUsed={quota.parsesUsed}
-      quota={quota.quota}
-    />
-    </>
   );
 };
 
