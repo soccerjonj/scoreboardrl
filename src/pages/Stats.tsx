@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, Trophy } from "lucide-react";
 
@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { isStandardGame } from "@/lib/gameModes";
-import { buildTarget } from "@/lib/playerMatch";
+import { buildTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { toRows, type EGame } from "@/lib/statsEngine";
 import { fetchUserGames } from "@/lib/fetchGames";
 import type { GGame } from "@/lib/gameView";
@@ -37,6 +37,12 @@ const PLAYLISTS: Array<{ v: Playlist; label: string }> = [
   { v: "other", label: "Other modes" },
   { v: "any", label: "Every mode" },
 ];
+
+const inPlaylist = (g: GameRow, playlist: Playlist): boolean => {
+  if (playlist === "any") return true;
+  const std = isStandardGame(g);
+  return playlist === "all" ? std : playlist === "other" ? !std : std && g.game_mode === playlist;
+};
 
 const Stats = () => {
   const { user, loading: authLoading } = useAuth();
@@ -127,25 +133,33 @@ const Stats = () => {
     [friends]
   );
 
-  const playlistGames = useMemo(() => games.filter((g) => {
-    if (playlist === "any") return true;
-    const std = isStandardGame(g);
-    if (playlist === "all") return std;
-    if (playlist === "other") return !std;
-    return std && g.game_mode === playlist;
-  }), [games, playlist]);
+  const playlistGames = useMemo(() => games.filter((g) => inPlaylist(g, playlist)), [games, playlist]);
   const allRows = useMemo(() => toRows(playlistGames, me), [playlistGames, me]);
   const everyRows = useMemo(() => toRows(games, me), [games, me]);
   const seasonStart = season ? new Date(season.startsAt).getTime() : 0;
   const range: Range = pickedRange ?? (allRows.filter((r) => r.at >= seasonStart).length >= 15 ? "season" : "all");
-  const rows = useMemo(() => {
+  const from = useMemo(() => {
     const now = Date.now();
-    const from = range === "7d" ? now - 7 * 864e5
-      : range === "30d" ? now - 30 * 864e5
-      : range === "season" && season ? new Date(season.startsAt).getTime()
-      : 0;
-    return allRows.filter((r) => r.at >= from);
-  }, [allRows, range, season]);
+    return range === "7d" ? now - 7 * 864e5 : range === "30d" ? now - 30 * 864e5 : range === "season" ? seasonStart : 0;
+  }, [range, seasonStart]);
+  const rows = useMemo(() => allRows.filter((r) => r.at >= from), [allRows, from]);
+
+  // A teammate's own games, for "their stats without you". Only fetched when
+  // that view is opened, once per person, and filtered like the user's.
+  const teammateGames = useRef(new Map<string, Promise<GameRow[]>>());
+  const loadTeammate = useCallback(async (target: PlayerMatchTarget) => {
+    const id = target.userId;
+    if (!id) return [];
+    const cache = teammateGames.current;
+    if (!cache.has(id)) cache.set(id, fetchUserGames<GameRow & GGame>(id, 300));
+    try {
+      const theirs = await cache.get(id)!;
+      return toRows(theirs.filter((g) => inPlaylist(g, playlist)), target).filter((r) => r.at >= from);
+    } catch (err) {
+      cache.delete(id);
+      throw err;
+    }
+  }, [playlist, from]);
 
   // Legacy deep links into the old Stats > Tournaments tab.
   if (searchParams.get("view") === "tournaments") {
@@ -211,6 +225,7 @@ const Stats = () => {
           games={{
             subject: me,
             rlName,
+            loadTeammate,
             onGameChange: (g) => setGames((prev) => prev.map((x) => (x.id === g.id ? (g as unknown as GameRow) : x))),
             onGameRemoved: (id) => setGames((prev) => prev.filter((x) => x.id !== id)),
           }}

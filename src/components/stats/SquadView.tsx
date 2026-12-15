@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import {
   dynamicLine, lineups, memberLine, squadConditions, squadRows, squadStats, summarize, teammates,
-  type Row, type SquadMember, type StatKey, type Teammate,
+  type Row, type SquadMember, type Teammate,
 } from "@/lib/statsEngine";
-import { Locked, MEMBER_COLORS, MEMBER_TEXT, Panel, Section, WinRate, fmt, pct } from "./parts";
+import { Locked, MEMBER_COLORS, MEMBER_TEXT, Panel, Section, WinRate, pct } from "./parts";
+import CompareView from "./CompareView";
 
 export type SquadFriend = { id: string; label: string; target: PlayerMatchTarget };
 
@@ -35,16 +36,9 @@ export type GameContext = {
   rlName: string | null;
   onGameChange?: (g: GGame) => void;
   onGameRemoved?: (id: string) => void;
+  /** Loads a teammate's own games with the current filters applied. */
+  loadTeammate?: (target: PlayerMatchTarget) => Promise<Row[]>;
 };
-
-const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = [
-  { key: "score", label: "Score", digits: 0 },
-  { key: "goals", label: "Goals", digits: 2 },
-  { key: "assists", label: "Assists", digits: 2 },
-  { key: "saves", label: "Saves", digits: 2 },
-  { key: "shots", label: "Shots", digits: 2 },
-  { key: "mvpRate", label: "MVP", digits: 0 },
-];
 
 export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll, hidden = [], onHiddenChange, games }: Props) {
   const [managing, setManaging] = useState(false);
@@ -281,7 +275,6 @@ function SquadDetail({ rows, members: friends, everyRows, games }: { rows: Row[]
   const lastCarriers = stats.carriers.slice(-10);
   const carryCounts = Object.fromEntries(keys.map((k) => [k, lastCarriers.filter((c) => c.key === k).length]));
   const topCarrier = keys.reduce((a, b) => (carryCounts[b] > carryCounts[a] ? b : a));
-  const perGame = (k: string, stat: StatKey | "mvpRate") => stats.perGame[k][stat];
 
   return (
     <div className="space-y-6">
@@ -304,59 +297,16 @@ function SquadDetail({ rows, members: friends, everyRows, games }: { rows: Row[]
         </div>
       </Panel>
 
-      {/* Head to head */}
-      <Section title="Head to head" aside="per game">
-        <Panel className="space-y-2.5">
-          {trio ? (
-            H2H.map((h) => {
-              const vals = keys.map((k) => perGame(k, h.key));
-              const max = Math.max(...vals, 0.01);
-              return (
-                <div key={h.key} className="grid grid-cols-[3.25rem_1fr] items-center gap-2 text-2xs">
-                  <span className="text-muted-foreground">{h.label}</span>
-                  <div className="space-y-0.5">
-                    {keys.map((k, i) => (
-                      <div key={k} className="flex items-center gap-1.5">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                          <div className="h-full rounded-full" style={{ width: `${(vals[i] / max) * 100}%`, background: color(k) }} />
-                        </div>
-                        <span className={cn("w-9 text-right font-mono", vals[i] === max && "text-foreground")}>
-                          {h.key === "mvpRate" ? pct(vals[i]) : fmt(vals[i], h.digits)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <>
-              <div className="flex justify-between text-2xs">
-                <span className="font-medium text-primary">You</span>
-                <span className={cn("font-medium", textColor(keys[1]))}>{label(keys[1])}</span>
-              </div>
-              {H2H.map((h) => {
-                const a = perGame("me", h.key), b = perGame(keys[1], h.key);
-                const max = Math.max(a, b, 0.01);
-                const f = (v: number) => (h.key === "mvpRate" ? pct(v) : fmt(v, h.digits));
-                return (
-                  <div key={h.key} className="grid grid-cols-[2.5rem_1fr_3.5rem_1fr_2.5rem] items-center gap-1.5 text-2xs">
-                    <span className={cn("font-mono", a > b ? "text-foreground" : "text-muted-foreground")}>{f(a)}</span>
-                    <div className="flex h-1.5 justify-end overflow-hidden rounded-full bg-secondary">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${(a / max) * 100}%` }} />
-                    </div>
-                    <span className="text-center text-muted-foreground">{h.label}</span>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-                      <div className="h-full rounded-full" style={{ width: `${(b / max) * 100}%`, background: color(keys[1]) }} />
-                    </div>
-                    <span className={cn("text-right font-mono", b > a ? "text-foreground" : "text-muted-foreground")}>{f(b)}</span>
-                  </div>
-                );
-              })}
-            </>
-          )}
-        </Panel>
-      </Section>
+      <CompareView
+        rows={sRows}
+        allRows={rows}
+        everyRows={everyRows}
+        members={members}
+        names={names}
+        me={games?.subject}
+        onOpenGame={games && ((id) => setOpenGame(recent.findIndex((r) => r.game.id === id)))}
+        loadTeammate={games?.loadTeammate}
+      />
 
       {dyn && (
         <Panel tone="platinum" className="flex gap-2 text-sm">
@@ -409,27 +359,6 @@ function SquadDetail({ rows, members: friends, everyRows, games }: { rows: Row[]
           <div className="mt-1 flex justify-between text-2xs text-subtle"><span>Older</span><span>Latest</span></div>
         </Panel>
       </Section>
-
-      {/* Lineups */}
-      {lu.filter((l) => l.games > 0).length > 1 && (
-        <Section title="Lineups" aside="win rate">
-          <Panel className="space-y-2 text-xs">
-            {lu.filter((l) => l.games > 0).map((l) => (
-              <div key={l.members.join("+") || "none"} className="flex items-center justify-between gap-2">
-                <span>
-                  <span className="text-primary">You</span>
-                  {l.members.map((k) => <span key={k}> + <span className={textColor(k)}>{label(k)}</span></span>)}
-                  {l.members.length < members.length && <span className="text-muted-foreground"> + {l.members.length ? "random" : "randoms"}</span>}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="font-mono text-2xs text-subtle">{l.wins}–{l.games - l.wins}</span>
-                  <WinRate wins={l.wins} games={l.games} className="w-9 text-right" />
-                </span>
-              </div>
-            ))}
-          </Panel>
-        </Section>
-      )}
 
       {/* Squad win conditions */}
       {conds.length > 0 && (

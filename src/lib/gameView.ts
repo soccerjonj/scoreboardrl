@@ -58,9 +58,13 @@ export type GameView = {
 
 const MODE_LABEL: Record<string, string> = { "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4" };
 
+/** Playlist name without the ranked/casual part: "2v2", "Hoops". */
+export const modeName = (mode: string): string =>
+  MODE_LABEL[mode] ?? EXTRA_MODE_LABELS[mode as keyof typeof EXTRA_MODE_LABELS] ?? mode;
+
 export function modeLabelOf(g: Pick<GGame, "game_mode" | "game_type" | "tournament_type">): string {
   const cat = getGameCategory(g);
-  const base = MODE_LABEL[g.game_mode] ?? EXTRA_MODE_LABELS[g.game_mode as keyof typeof EXTRA_MODE_LABELS] ?? g.game_mode;
+  const base = modeName(g.game_mode);
   if (cat === "tournament" || cat === "special_tournament") return `${base} tournament`;
   if (cat === "casual") return `${base} casual`;
   if (cat === "competitive") return `${base} ranked`;
