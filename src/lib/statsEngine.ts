@@ -9,7 +9,7 @@
  *  • "target" — a person to find in a game (user id and/or in-game names).
  *  • "share"  — a player's fraction of their team's total for a stat.
  */
-import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
+import { buildTarget, matchesTarget, normalizeName, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { SESSION_GAP_MS } from "@/lib/session";
 
 export type EPlayer = {
@@ -410,4 +410,53 @@ export function dynamicLine(roles: Record<string, Playstyle>, names: Record<stri
   if (!parts.length) return null;
   const line = parts.join(", ").replace(/, You /g, ", you ");
   return line + ".";
+}
+
+// ── Teammates ──────────────────────────────────────────────────────────────
+
+export type Teammate = { id: string; label: string; target: PlayerMatchTarget; isFriend: boolean; games: number };
+
+/**
+ * Everyone who has been on the user's team, grouped into people. Friends are
+ * matched by account or by any of their names (so unlinked rows still count);
+ * other app users group by user id, and people without an account group by
+ * in-game name, picking up any rows where that name was linked to a user.
+ * Non-friends only make the list once they reach `minNonFriend` games, so
+ * one-off solo-queue randoms don't crowd it.
+ */
+export function teammates(
+  rows: Row[],
+  friends: Array<{ id: string; label: string; target: PlayerMatchTarget }>,
+  minNonFriend = 3
+): Teammate[] {
+  const nameToUser = new Map<string, string>();
+  for (const r of rows) for (const p of r.mates) if (p.user_id) nameToUser.set(normalizeName(p.player_name), p.user_id);
+
+  const groups = new Map<string, { games: Set<string>; names: Map<string, number>; userId: string | null; friend?: (typeof friends)[number] }>();
+  for (const r of rows) {
+    for (const p of r.mates) {
+      const friend = friends.find((f) => matchesTarget(p, f.target));
+      const userId = p.user_id ?? nameToUser.get(normalizeName(p.player_name)) ?? null;
+      const key = friend ? friend.id : userId ?? `name:${normalizeName(p.player_name)}`;
+      if (key === "name:") continue;
+      const g = groups.get(key) ?? { games: new Set(), names: new Map(), userId, friend };
+      g.games.add(r.game.id);
+      g.names.set(p.player_name, (g.names.get(p.player_name) ?? 0) + 1);
+      groups.set(key, g);
+    }
+  }
+
+  const out: Teammate[] = [];
+  for (const [key, g] of groups) {
+    if (!g.friend && g.games.size < minNonFriend) continue;
+    const names = [...g.names.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    out.push({
+      id: key,
+      label: g.friend?.label ?? names[0],
+      target: g.friend ? { ...g.friend.target, names: [...new Set([...g.friend.target.names, ...names.map(normalizeName)])] } : buildTarget(g.userId, names),
+      isFriend: !!g.friend,
+      games: g.games.size,
+    });
+  }
+  return out.sort((a, b) => b.games - a.games);
 }

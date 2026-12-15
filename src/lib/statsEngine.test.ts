@@ -12,6 +12,7 @@ import {
   squadStats,
   summarize,
   teamSizeOf,
+  teammates,
   toRows,
   winConditions,
   type EGame,
@@ -181,5 +182,27 @@ describe("squads", () => {
     expect(l[0]).toMatchObject({ members: ["kai", "rio"], games: 3, wins: 2 });
     expect(l[1]).toMatchObject({ members: ["kai"], games: 1, wins: 0 });
     expect(l[2]).toMatchObject({ members: ["rio"], games: 0 });
+  });
+});
+
+describe("teammates", () => {
+  const friends = [{ id: "u-kai", label: "Kai", target: buildTarget("u-kai", ["Kai"]) }];
+  const g = (mates: EPlayer[]) => game("win", [p("Me", "b"), ...mates, p("O", "o")], "3v3");
+  const rows = toRows([
+    g([p("Kai", "b"), p("Zed", "b")]),
+    g([{ ...p("KAI ", "b"), user_id: null }, p("Zed", "b")]),        // friend, unlinked row, odd casing
+    g([p("Zed", "b"), p("Rand1", "b")]),
+    g([{ ...p("Bo", "b"), user_id: "u-bo" }, p("Rand2", "b")]),
+    g([{ ...p("Bo", "b"), user_id: null }, { ...p("Bo", "b"), user_id: null, player_name: "Rand3" }]),
+    g([{ ...p("Bo", "b"), user_id: "u-bo" }, p("Rand4", "b")]),
+  ], me);
+
+  it("groups friends, app users and name-only teammates", () => {
+    const t = teammates(rows, friends);
+    const by = Object.fromEntries(t.map((x) => [x.label, x]));
+    expect(by.Kai).toMatchObject({ id: "u-kai", isFriend: true, games: 2 });
+    expect(by.Zed).toMatchObject({ id: "name:zed", isFriend: false, games: 3 });
+    expect(by.Bo).toMatchObject({ id: "u-bo", isFriend: false, games: 3 }); // unlinked "Bo" row joins the account
+    expect(by.Rand1).toBeUndefined(); // one-off randoms are left out
   });
 });

@@ -17,7 +17,7 @@ import RecordsView from "@/components/stats/RecordsView";
 
 type Tab = "me" | "squad" | "records";
 type Range = "season" | "30d" | "7d" | "all";
-type Playlist = "all" | "1v1" | "2v2" | "3v3" | "other";
+type Playlist = "all" | "1v1" | "2v2" | "3v3" | "other" | "any";
 
 type GameRow = EGame & { game_type: string; tournament_type: string | null };
 type FriendProfile = { user_id: string; username: string; rl_account_name: string | null };
@@ -33,6 +33,7 @@ const PLAYLISTS: Array<{ v: Playlist; label: string }> = [
   { v: "2v2", label: "2v2" },
   { v: "3v3", label: "3v3" },
   { v: "other", label: "Other modes" },
+  { v: "any", label: "Every mode" },
 ];
 
 const Stats = () => {
@@ -46,7 +47,9 @@ const Stats = () => {
   const [friends, setFriends] = useState<FriendProfile[]>([]);
   const [rlName, setRlName] = useState<string | null>(null);
   const [season, setSeason] = useState<{ name: string; startsAt: string } | null>(null);
-  const [range, setRange] = useState<Range>("season");
+  // null = not chosen yet: "season" once it has enough games, otherwise all time
+  // (a season that started this week would leave every chart empty).
+  const [pickedRange, setRange] = useState<Range | null>(null);
   const [playlist, setPlaylist] = useState<Playlist>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -115,12 +118,16 @@ const Stats = () => {
   );
 
   const playlistGames = useMemo(() => games.filter((g) => {
+    if (playlist === "any") return true;
     const std = isStandardGame(g);
     if (playlist === "all") return std;
     if (playlist === "other") return !std;
     return std && g.game_mode === playlist;
   }), [games, playlist]);
   const allRows = useMemo(() => toRows(playlistGames, me), [playlistGames, me]);
+  const everyRows = useMemo(() => toRows(games, me), [games, me]);
+  const seasonStart = season ? new Date(season.startsAt).getTime() : 0;
+  const range: Range = pickedRange ?? (allRows.filter((r) => r.at >= seasonStart).length >= 15 ? "season" : "all");
   const rows = useMemo(() => {
     const now = Date.now();
     const from = range === "7d" ? now - 7 * 864e5
@@ -182,7 +189,14 @@ const Stats = () => {
 
       {tab === "me" && <MeView rows={rows} allRows={allRows} compareDays={range === "7d" ? 7 : 30} />}
       {tab === "squad" && (
-        <SquadView rows={rows} friends={squadFriends} selected={squad} onSelect={(ids) => setParams({ friend: ids })} />
+        <SquadView
+          rows={rows}
+          everyRows={everyRows}
+          friends={squadFriends}
+          selected={squad}
+          onSelect={(ids) => setParams({ friend: ids })}
+          onShowAll={range === "all" && playlist === "any" ? undefined : () => { setRange("all"); setPlaylist("any"); }}
+        />
       )}
       {tab === "records" && <RecordsView rows={rows} />}
 

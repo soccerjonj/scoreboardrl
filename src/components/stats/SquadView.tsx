@@ -4,8 +4,8 @@ import { ArrowLeftRight, Check, Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import {
-  dynamicLine, lineups, memberLine, squadConditions, squadRows, squadStats, summarize,
-  type Row, type SquadMember, type StatKey,
+  dynamicLine, lineups, memberLine, squadConditions, squadRows, squadStats, summarize, teammates,
+  type Row, type SquadMember, type StatKey, type Teammate,
 } from "@/lib/statsEngine";
 import { Locked, MEMBER_COLORS, MEMBER_TEXT, Panel, Section, WinRate, fmt, pct } from "./parts";
 
@@ -13,9 +13,13 @@ export type SquadFriend = { id: string; label: string; target: PlayerMatchTarget
 
 type Props = {
   rows: Row[];
+  /** Every logged game, ignoring filters — used to find who you play with. */
+  everyRows: Row[];
   friends: SquadFriend[];
   selected: string[];
   onSelect: (ids: string[]) => void;
+  /** Widen the filters to all time and every mode; omitted when already widest. */
+  onShowAll?: () => void;
 };
 
 const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = [
@@ -27,26 +31,39 @@ const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = 
   { key: "mvpRate", label: "MVP", digits: 0 },
 ];
 
-export default function SquadView({ rows, friends, selected, onSelect }: Props) {
-  // Games together with each friend, for ordering and the picker counts.
+export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll }: Props) {
+  // People you've teamed with (friends, plus regulars who aren't friends yet),
+  // found from every game so nobody vanishes just because of the filters.
+  const people = useMemo(() => teammates(everyRows, friends), [everyRows, friends]);
   const together = useMemo(() => {
     const out: Record<string, { games: number; wins: number }> = {};
-    for (const f of friends) {
+    for (const f of people) {
       const hit = rows.filter((r) => r.mates.some((p) => matchesTarget(p, f.target)));
       out[f.id] = { games: hit.length, wins: hit.filter((r) => r.win).length };
     }
     return out;
-  }, [rows, friends]);
-  const ordered = useMemo(() => [...friends].sort((a, b) => together[b.id].games - together[a.id].games), [friends, together]);
+  }, [rows, people]);
+  const ordered = useMemo(
+    () => [...people].sort((a, b) => together[b.id].games - together[a.id].games || b.games - a.games),
+    [people, together]
+  );
 
   const toggle = (id: string) => {
     if (selected.includes(id)) onSelect(selected.filter((x) => x !== id));
     else onSelect(selected.length >= 2 ? [selected[1], id] : [...selected, id]);
   };
 
-  if (!friends.length) {
-    return <Panel className="py-8 text-center text-sm text-muted-foreground">Add friends to compare how you play together. Every game you're both in counts.</Panel>;
+  if (!people.length) {
+    return (
+      <Panel className="py-8 text-center text-sm text-muted-foreground">
+        {friends.length
+          ? "No games with your friends yet. Log a game you played together and it shows up here."
+          : "Add friends, or keep logging games with the same teammates, to compare how you play together."}
+      </Panel>
+    );
   }
+
+  const members = selected.map((id) => people.find((f) => f.id === id)).filter(Boolean) as Teammate[];
 
   return (
     <div className="space-y-5">
@@ -72,25 +89,34 @@ export default function SquadView({ rows, friends, selected, onSelect }: Props) 
             );
           })}
         </div>
-        <p className="text-2xs text-muted-foreground">Pick one friend for duo stats, or two for your trio.</p>
+        <p className="text-2xs text-muted-foreground">Pick one teammate for duo stats, or two for your trio.</p>
       </div>
 
-      {selected.length === 0 ? (
-        <BestTeammates rows={rows} friends={ordered} together={together} onPick={(id) => onSelect([id])} />
+      {members.length === 0 ? (
+        <BestTeammates rows={rows} people={ordered} together={together} onPick={(id) => onSelect([id])} onShowAll={onShowAll} />
       ) : (
-        <SquadDetail rows={rows} members={selected.map((id) => friends.find((f) => f.id === id)!).filter(Boolean)} />
+        <>
+          {onShowAll && members.some((m) => together[m.id].games < m.games) && (
+            <button onClick={onShowAll} className="w-full rounded-lg border border-dashed border-border px-3 py-2 text-left text-2xs text-muted-foreground hover:text-foreground">
+              The filters hide some of your games together. <span className="text-primary">Show all time, every mode</span>
+            </button>
+          )}
+          <SquadDetail rows={rows} members={members} />
+        </>
       )}
     </div>
   );
 }
 
-function BestTeammates({ rows, friends, together, onPick }: {
-  rows: Row[]; friends: SquadFriend[]; together: Record<string, { games: number; wins: number }>; onPick: (id: string) => void;
+function BestTeammates({ rows, people, together, onPick, onShowAll }: {
+  rows: Row[]; people: Teammate[]; together: Record<string, { games: number; wins: number }>;
+  onPick: (id: string) => void; onShowAll?: () => void;
 }) {
-  const withoutFriends = rows.filter((r) => r.teamSize > 1 && !friends.some((f) => r.mates.some((p) => matchesTarget(p, f.target))));
-  const solo = summarize(withoutFriends);
-  const played = friends.filter((f) => together[f.id].games > 0)
+  const withRandoms = rows.filter((r) => r.teamSize > 1 && !people.some((f) => r.mates.some((p) => matchesTarget(p, f.target))));
+  const solo = summarize(withRandoms);
+  const played = people.filter((f) => together[f.id].games > 0)
     .sort((a, b) => together[b.id].wins / together[b.id].games - together[a.id].wins / together[a.id].games);
+  const hidden = people.length - played.length;
   return (
     <Section title="Who you win with" aside="win rate together">
       <Panel className="divide-y divide-border p-0">
@@ -99,13 +125,16 @@ function BestTeammates({ rows, friends, together, onPick }: {
           return (
             <button key={f.id} onClick={() => onPick(f.id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-secondary/50">
               <span className="w-4 font-mono text-2xs text-subtle">{i + 1}</span>
-              <span className="flex-1 truncate">You + {f.label}</span>
+              <span className="min-w-0 flex-1 truncate">
+                You + {f.label}
+                {!f.isFriend && <span className="ml-1.5 text-2xs text-subtle">regular</span>}
+              </span>
               <span className="font-mono text-2xs text-subtle">{t.wins}–{t.games - t.wins}</span>
               <WinRate wins={t.wins} games={t.games} className="w-10 text-right" />
             </button>
           );
         })}
-        {withoutFriends.length > 0 && (
+        {withRandoms.length > 0 && (
           <div className="flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground">
             <span className="w-4" />
             <span className="flex-1">With randoms</span>
@@ -113,13 +142,18 @@ function BestTeammates({ rows, friends, together, onPick }: {
             <span className="w-10 text-right font-mono">{pct(solo.winRate)}</span>
           </div>
         )}
-        {!played.length && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No games with friends in this range yet.</p>}
+        {!played.length && <p className="px-3 py-6 text-center text-xs text-muted-foreground">No games with teammates in this range.</p>}
+        {hidden > 0 && onShowAll && (
+          <button onClick={onShowAll} className="w-full px-3 py-2.5 text-left text-xs text-muted-foreground hover:text-foreground">
+            {hidden} more {hidden === 1 ? "teammate has" : "teammates have"} games outside these filters. <span className="text-primary">Show all</span>
+          </button>
+        )}
       </Panel>
     </Section>
   );
 }
 
-function SquadDetail({ rows, members: friends }: { rows: Row[]; members: SquadFriend[] }) {
+function SquadDetail({ rows, members: friends }: { rows: Row[]; members: Teammate[] }) {
   const members: SquadMember[] = useMemo(() => friends.map((f) => ({ key: f.id, target: f.target })), [friends]);
   const names = useMemo(() => Object.fromEntries(friends.map((f) => [f.id, f.label])), [friends]);
   const keys = ["me", ...members.map((m) => m.key)];

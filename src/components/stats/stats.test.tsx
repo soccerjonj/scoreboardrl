@@ -28,19 +28,30 @@ describe("Stats views", () => {
   });
 
   it("Squad lists best teammates when nobody is picked", () => {
-    render(<SquadView rows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} />);
     expect(screen.getByRole("heading", { name: "Who you win with" })).toBeInTheDocument();
     expect(screen.getByText("You + Kai")).toBeInTheDocument();
   });
 
+  it("Squad includes regular teammates who aren't friends", () => {
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS.slice(0, 1)} selected={[]} onSelect={() => {}} />);
+    expect(screen.getByText(/You \+ Kai/)).toBeInTheDocument();
+    expect(screen.getByText(/You \+ Rio/)).toBeInTheDocument();
+  });
+
+  it("Squad says when the filters hide teammates", () => {
+    render(<SquadView rows={rows.slice(-3)} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} onShowAll={() => {}} />);
+    expect(screen.getByText(/outside these filters/)).toBeInTheDocument();
+  });
+
   it("Squad renders a duo comparison", () => {
-    render(<SquadView rows={rows} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} />);
     expect(screen.getByRole("heading", { name: "Head to head" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recent games together" })).toBeInTheDocument();
   });
 
   it("Squad renders a trio comparison with lineups", () => {
-    render(<SquadView rows={rows} friends={FRIENDS} selected={["u-kai", "u-rio"]} onSelect={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai", "u-rio"]} onSelect={() => {}} />);
     expect(screen.getByRole("heading", { name: "Head to head" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "When you win as a trio" })).toBeInTheDocument();
   });
