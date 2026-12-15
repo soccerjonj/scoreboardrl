@@ -225,43 +225,48 @@ Return ONLY valid JSON with no extra text or markdown:
     let response: Response | null = null;
     let lastStatus = 0;
 
-    // Retry rate limits (429) and server errors with backoff, then try the
-    // second model. Google's own error text stays in the logs.
-    for (const { name: model, thinking } of MODELS) {
-      for (let attempt = 1; attempt <= 2 && !response; attempt++) {
-        let res: Response | null = null;
-        try {
-          res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: "POST",
-            // In a header, not the URL: URLs end up in error messages and logs.
-            headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-            body: JSON.stringify({
-              ...geminiBody,
-              generationConfig: { ...geminiBody.generationConfig, thinkingConfig: { thinkingLevel: thinking } },
-            }),
-            signal: AbortSignal.timeout(25_000),
-          });
-        } catch (e) {
-          console.error(`${model} attempt ${attempt}: ${e instanceof Error ? e.name : "network error"}`);
-        }
-        if (res?.ok) {
-          response = res;
-          break;
-        }
-        lastStatus = res?.status ?? 0;
-        if (res) console.error(`${model} attempt ${attempt}: ${res.status} ${(await res.text()).slice(0, 300)}`);
+    // Google's models are often too busy for a few seconds (503), so keep
+    // asking for up to 40 seconds: the main one twice, then take turns with the
+    // backup. Google's own error text stays in the logs.
+    const giveUpAt = Date.now() + 40_000;
+    const refused = new Set<string>();
+    for (let attempt = 0; !response; attempt++) {
+      const { name: model, thinking } = MODELS[attempt > 0 && attempt % 2 === 0 ? 1 : 0];
+      if (refused.size === new Set(MODELS.map((m) => m.name)).size) break;
+      if (refused.has(model)) continue;
 
-        const retryable = !res || res.status === 429 || res.status >= 500;
-        if (!retryable) break;
-        if (attempt < 2) {
-          // Respect Retry-After (seconds) when present, else back off. Jitter
-          // stops many failures retrying on the same tick.
-          const retryAfter = Number(res?.headers.get("retry-after"));
-          const waitMs = retryAfter > 0 ? Math.min(retryAfter * 1000, 8000) : 800 * 2 ** (attempt - 1);
-          await new Promise((r) => setTimeout(r, waitMs + Math.floor(Math.random() * 400)));
-        }
+      let res: Response | null = null;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          // In a header, not the URL: URLs end up in error messages and logs.
+          headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+          body: JSON.stringify({
+            ...geminiBody,
+            generationConfig: { ...geminiBody.generationConfig, thinkingConfig: { thinkingLevel: thinking } },
+          }),
+          signal: AbortSignal.timeout(25_000),
+        });
+      } catch (e) {
+        console.error(`${model} attempt ${attempt + 1}: ${e instanceof Error ? e.name : "network error"}`);
       }
-      if (response) break;
+      if (res?.ok) {
+        response = res;
+        break;
+      }
+      lastStatus = res?.status ?? 0;
+      if (res) console.error(`${model} attempt ${attempt + 1}: ${res.status} ${(await res.text()).slice(0, 300)}`);
+      if (res && res.status !== 429 && res.status < 500) {
+        refused.add(model); // retired or rejected: asking again won't help
+        continue;
+      }
+
+      // Respect Retry-After (seconds) when present, else back off. Jitter stops
+      // many failures retrying on the same tick.
+      const retryAfter = Number(res?.headers.get("retry-after"));
+      const waitMs = (retryAfter > 0 ? Math.min(retryAfter * 1000, 8000) : Math.min(800 * 2 ** attempt, 6000)) + Math.floor(Math.random() * 400);
+      if (Date.now() + waitMs > giveUpAt) break;
+      await new Promise((r) => setTimeout(r, waitMs));
     }
 
     if (!response) {
