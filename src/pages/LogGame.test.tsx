@@ -20,6 +20,7 @@ vi.mock("@/components/game/ScoreboardUploader", () => ({
       {[["2v2", "win"], ["2v2", "loss"], ["3v3", "win"], ["rumble_3v3", "win"]].map(([m, r]) => (
         <button key={m + r} onClick={() => onParsed(board(m, r), new File(["x"], "a.png", { type: "image/png" }))}>photo {m} {r}</button>
       ))}
+      <button onClick={() => { const b = board("2v2", "loss"); b.players[0].goals = 4; onParsed(b, new File(["x"], "a.png", { type: "image/png" })); }}>photo 5-2 called a loss</button>
     </>
   ),
 }));
@@ -73,6 +74,14 @@ describe("logging games in a tournament", () => {
     await screen.findByText(/Advancing/);
     expect(db.games[0].result).toBe("win");
     expect(run()).toMatchObject({ status: "active", outcome: null, current_round: "round_2" });
+  });
+
+  it("goes by the goals when the photo reader calls the result wrong", async () => {
+    await openLog();
+    await click("photo 5-2 called a loss");
+    await click("Save game");
+    await screen.findByRole("button", { name: /Log Round 2/ });
+    expect(db.games[0].result).toBe("win");
   });
 
   it("shows the finished run after a knockout instead of offering another", async () => {

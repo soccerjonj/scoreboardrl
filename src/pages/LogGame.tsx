@@ -315,23 +315,13 @@ const LogGame = () => {
     setPlayedAt(new Date().toISOString());
     setStep("review");
 
-    // Use AI-detected result if available, otherwise fall back to goal comparison
-    if (data.result) {
-      setResult(data.result);
-    } else if (rlName) {
-      const userPlayer = data.players.find(
-        (p) => p.name.toLowerCase() === rlName.toLowerCase()
-      );
-      if (userPlayer) {
-        const userTeamGoals = data.players
-          .filter((p) => p.team === userPlayer.team)
-          .reduce((sum, p) => sum + p.goals, 0);
-        const otherTeamGoals = data.players
-          .filter((p) => p.team !== userPlayer.team)
-          .reduce((sum, p) => sum + p.goals, 0);
-        setResult(userTeamGoals > otherTeamGoals ? "win" : "loss");
-      }
-    }
+    // The goals decide who won. The photo reader gets those right but sometimes
+    // calls the result wrong, so it's only asked when they're level (own goals
+    // aren't credited to anyone) or your row isn't there.
+    const mine = rlName ? data.players.find((p) => p.name.trim().toLowerCase() === rlName.trim().toLowerCase()) : undefined;
+    const lead = mine ? data.players.reduce((sum, p) => sum + (p.team === mine.team ? p.goals : -p.goals), 0) : 0;
+    if (lead !== 0) setResult(lead > 0 ? "win" : "loss");
+    else if (data.result) setResult(data.result);
 
     // divisionChange is derived automatically by the compareRanks effect below —
     // reset to "none" here so it updates cleanly once currentRank + parsedNewRank are both ready.
