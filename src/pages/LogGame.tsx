@@ -33,6 +33,7 @@ import { parseRank } from "@/lib/parsedRank";
 import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
 import { compressImageForStorage } from "@/lib/imageCompress";
 import { screenshotsEnabled } from "@/lib/appConfig";
+import { uploadScoreboard } from "@/lib/storage";
 
 type GamePlayerRow = Database["public"]["Tables"]["game_players"]["Row"];
 type GameRow       = Database["public"]["Tables"]["games"]["Row"];
@@ -524,13 +525,7 @@ const LogGame = () => {
         try {
           const blob = await compressImageForStorage(imageFile);
           const ext = blob.type === "image/jpeg" ? "jpg" : (imageFile.name.split(".").pop() || "jpg");
-          const path = `${user.id}/${Date.now()}.${ext}`;
-          const { error: uploadErr } = await supabase.storage
-            .from("screenshots")
-            .upload(path, blob, { contentType: blob.type || "image/jpeg" });
-          if (uploadErr) throw uploadErr;
-          const { data: urlData } = supabase.storage.from("screenshots").getPublicUrl(path);
-          screenshotUrl = urlData.publicUrl;
+          screenshotUrl = await uploadScoreboard(user.id, blob, ext);
         } catch (e) {
           console.warn("Screenshot upload skipped (continuing without it):", e);
           toast({

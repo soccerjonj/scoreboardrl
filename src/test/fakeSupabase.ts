@@ -11,7 +11,7 @@ export function resetDb() {
   for (const k of Object.keys(db)) delete db[k];
   flags.offline = flags.blockUpdates = false;
   flags.failInsertInto = "";
-  removedFiles.length = 0;
+  removedFiles.length = uploadedFiles.length = 0;
 }
 
 const get = (r: Rec, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Rec)?.[k], r);
@@ -81,7 +81,14 @@ function from(table: string) {
 }
 
 const channel = () => { const c = { on: () => c, subscribe: () => c }; return c; };
-/** Paths removed from storage. */
+/** Files removed from and added to storage, as "bucket/path". */
 export const removedFiles: string[] = [];
-const storage = { from: () => ({ remove: async (paths: string[]) => { removedFiles.push(...paths); return { data: [], error: null }; } }) };
+export const uploadedFiles: string[] = [];
+const storage = {
+  from: (bucket: string) => ({
+    remove: async (paths: string[]) => { removedFiles.push(...paths.map((p) => `${bucket}/${p}`)); return { data: [], error: null }; },
+    upload: async (path: string) => { uploadedFiles.push(`${bucket}/${path}`); return { data: { path }, error: null }; },
+    createSignedUrl: async (path: string) => ({ data: { signedUrl: `signed:${path}` }, error: null }),
+  }),
+};
 export const supabase = { from, channel, removeChannel: () => {}, storage };

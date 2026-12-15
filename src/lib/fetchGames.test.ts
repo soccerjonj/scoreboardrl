@@ -3,7 +3,6 @@ import { db, flags, resetDb } from "@/test/fakeSupabase";
 
 vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/fakeSupabase")).supabase }));
 import { fetchUserGames, fromSeatOf } from "./fetchGames";
-import { storagePath } from "./storage";
 
 const pl = (game_id: string, user_id: string | null, team: string, goals = 1, submission_status = "approved") =>
   ({ id: `${game_id}-${user_id ?? team}`, game_id, user_id, player_name: user_id ?? "x", team, goals, submission_status });
@@ -49,13 +48,5 @@ describe("fromSeatOf", () => {
     const g = { ...gm("a", "coach"), game_players: [pl("a", "me", "orange", 2), pl("a", null, "blue", 2)] } as never;
     expect((fromSeatOf(g, "me") as { result: string }).result).toBe("win");
     expect((fromSeatOf(g, "nobody") as { result: string }).result).toBe("win");
-  });
-});
-
-describe("storagePath", () => {
-  it("only understands files in our own bucket", () => {
-    expect(storagePath("https://x.supabase.co/storage/v1/object/public/screenshots/me/1.jpg")).toBe("me/1.jpg");
-    expect(storagePath("https://evil.example/me/1.jpg")).toBeNull();
-    expect(storagePath(null)).toBeNull();
   });
 });

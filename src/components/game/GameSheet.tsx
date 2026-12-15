@@ -11,6 +11,7 @@ import PlayerStatsEditor from "@/components/game/PlayerStatsEditor";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { viewGame, type GGame, type GPlayer, type StatAverages } from "@/lib/gameView";
 import { useGameActions, type PlayerEdit } from "@/hooks/useGameActions";
+import { photoUrl } from "@/lib/storage";
 
 type Props = {
   /** Games in list order (newest first); the sheet can step through them. */
@@ -59,6 +60,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
   const at = new Date(game.played_at);
   const isCreator = !!user && game.created_by === user.id;
   const isLinked = !!user && game.game_players.some((p) => p.user_id === user.id);
+  const canSeePhoto = !!game.screenshot_url && (isCreator || isLinked); // the server enforces this too
   const canEdit = !readOnly && (isCreator || isLinked) && game.game_players.every((p) => !!p.id);
 
   useEffect(() => {
@@ -251,7 +253,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
         </div>
       ) : (
         <div className="flex gap-2">
-          {game.screenshot_url && (
+          {canSeePhoto && (
             <ActionButton onClick={() => setPhoto(true)} icon={<ImageIcon className="h-4 w-4" />} label="Photo" />
           )}
           {canEdit && (
@@ -274,16 +276,29 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
         </div>
       )}
 
-      {game.screenshot_url && (
+      {canSeePhoto && (
         <Dialog open={photo} onOpenChange={setPhoto}>
           <DialogContent className="w-[calc(100%-1rem)] max-w-2xl p-2">
             <DialogTitle className="sr-only">Scoreboard photo</DialogTitle>
-            <img src={game.screenshot_url} alt="Original scoreboard photo" className="w-full rounded-lg" />
+            <ScoreboardPhoto saved={game.screenshot_url!} />
           </DialogContent>
         </Dialog>
       )}
     </div>
   );
+}
+
+function ScoreboardPhoto({ saved }: { saved: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    photoUrl(saved).then((url) => current && setSrc(url), () => current && setFailed(true));
+    return () => { current = false; };
+  }, [saved]);
+  if (failed) return <p role="status" className="py-12 text-center text-sm text-muted-foreground">Couldn't open this photo. It may have been deleted: photos are kept for 30 days.</p>;
+  if (!src) return <div role="status" aria-label="Loading photo" className="aspect-video w-full animate-pulse rounded-lg bg-muted" />;
+  return <img src={src} onError={() => setFailed(true)} alt="Original scoreboard photo" className="w-full rounded-lg" />;
 }
 
 function ActionButton({ onClick, icon, label }: { onClick: () => void; icon: React.ReactNode; label: string }) {

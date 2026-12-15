@@ -68,6 +68,22 @@ describe("GameList", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete game" }));
     fireEvent.click(screen.getByRole("button", { name: /^Delete$/ }));
     await waitFor(() => expect(onGameRemoved).toHaveBeenCalledWith("a"));
-    expect(removedFiles).toEqual(["u-me/1.jpg"]);
+    expect(removedFiles).toEqual(["screenshots/u-me/1.jpg"]);
+  });
+
+  it("opens a private photo through a temporary link, and says so when it's gone", async () => {
+    setup({ games: [{ ...game("a", "2026-12-10T20:30:00"), screenshot_url: "scoreboards/u-me/1.jpg" }], openGameId: "a" });
+    fireEvent.click(screen.getByRole("button", { name: "Photo" }));
+    const img = await screen.findByAltText("Original scoreboard photo");
+    expect(img).toHaveAttribute("src", "signed:u-me/1.jpg");
+    fireEvent.error(img);
+    expect(await screen.findByText(/Couldn't open this photo/)).toBeInTheDocument();
+  });
+
+  it("doesn't offer photos of games you weren't in", () => {
+    const theirs = game("a", "2026-12-10T20:30:00");
+    const game_players = theirs.game_players.map((p) => (p.user_id === "u-me" ? { ...p, user_id: "u-kai" } : p));
+    setup({ games: [{ ...theirs, game_players, created_by: "u-kai", screenshot_url: "scoreboards/u-kai/1.jpg" }], openGameId: "a", readOnly: true });
+    expect(screen.queryByRole("button", { name: "Photo" })).not.toBeInTheDocument();
   });
 });
