@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
-import { useNotifications } from "@/hooks/useNotifications";
+import { markReadWhere, useNotifications } from "@/hooks/useNotifications";
 import {
   CheckCircle2,
   Loader2,
@@ -108,7 +108,7 @@ const Friends = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { sendNotification } = useNotifications();
+  const { loading: notificationsLoading, sendNotification } = useNotifications();
   const [myDisplayName, setMyDisplayName] = useState<string>("");
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -272,6 +272,13 @@ const Friends = () => {
     [friendRequests]
   );
 
+  // A friend request that's been answered needs no notification, including
+  // ones answered before this check existed or on another device.
+  useEffect(() => {
+    const friends = new Set(accepted.map((r) => r.sender_id));
+    void markReadWhere((n) => n.type === "friend_request" && friends.has((n.payload as { sender_id?: string } | null)?.sender_id ?? ""));
+  }, [accepted, notificationsLoading]);
+
   const findRequestWith = (targetId: string) =>
     friendRequests.find(
       (r) => (r.sender_id === user?.id && r.receiver_id === targetId) || (r.sender_id === targetId && r.receiver_id === user?.id)
@@ -295,6 +302,7 @@ const Friends = () => {
       const { error } = await supabase.from("friend_requests").update({ status: "rejected" }).eq("id", req.id);
       if (error) throw error;
       toast({ title: "Request declined" });
+      void markReadWhere((n) => n.type === "friend_request" && (n.payload as { sender_id?: string } | null)?.sender_id === req.sender_id);
       await refresh();
     } catch (err: any) {
       toast({ title: "Failed", description: err.message, variant: "destructive" });

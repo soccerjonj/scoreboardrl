@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { markReadWhere, type Notification } from "@/hooks/useNotifications";
 import { TOURNAMENT_TYPE_LABELS } from "@/lib/gameModes";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -43,6 +44,11 @@ const ACTIVE_TOURNAMENT_KEY = "activeTournamentId";
 /** Coming back to the app re-checks the server, but not more often than this. */
 const RESYNC_MIN_GAP_MS = 3000;
 const SYNC_EVENT = "tournament:sync";
+
+/** Answering an invite deals with its notification too, so the bell clears. */
+const clearInviteNotification = (tournamentId: string) =>
+  markReadWhere((n: Notification) =>
+    n.type === "tournament_invite" && (n.payload as { tournament_id?: string } | null)?.tournament_id === tournamentId);
 
 /** Ask every mounted tournament view to re-check the server (e.g. on pull-to-refresh). */
 export const requestTournamentSync = () => window.dispatchEvent(new Event(SYNC_EVENT));
@@ -468,6 +474,7 @@ export function useTournamentSession() {
       .eq("tournament_id", tournamentId)
       .eq("user_id", user.id);
     setPendingInvites((prev) => prev.filter((p) => p.tournament_id !== tournamentId));
+    void clearInviteNotification(tournamentId);
     await loadTournament(tournamentId);
   }, [user, loadTournament]);
 
@@ -479,6 +486,7 @@ export function useTournamentSession() {
       .eq("tournament_id", tournamentId)
       .eq("user_id", user.id);
     setPendingInvites((prev) => prev.filter((p) => p.tournament_id !== tournamentId));
+    void clearInviteNotification(tournamentId);
   }, [user]);
 
   // ── End session (owner only) ──────────────────────────────────────────────
