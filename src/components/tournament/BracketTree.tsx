@@ -10,12 +10,13 @@ import {
 export type RoundResult = {
   round: RoundKey;
   games: Array<{ result: "win" | "loss"; game_number: number }>;
-  isCurrentRound?: boolean;
 };
 
 interface Props {
   rounds: RoundResult[];
   outcome?: string | null;
+  /** The round to play next, while the run is live. */
+  currentRound?: string | null;
   className?: string;
 }
 
@@ -45,7 +46,9 @@ function Bo3SegmentedRing({
   const segmentArc = circumference / 3;
   const gap = 5; // visual spacing between segments
 
-  const segments = [1, 2, 3].map((n) => games.find((g) => g.game_number === n));
+  // By order, not number: deleting a game leaves a gap in the numbers.
+  const played = [...games].sort((a, b) => a.game_number - b.game_number);
+  const segments = [0, 1, 2].map((n) => played[n]);
 
   return (
     <div
@@ -90,12 +93,13 @@ function Bo3SegmentedRing({
 function RoundNode({
   roundKey,
   roundResult,
+  isActive,
 }: {
   roundKey: RoundKey;
   roundResult?: RoundResult;
+  isActive: boolean;
 }) {
   const isBo3 = roundKey === "semi_final" || roundKey === "final";
-  const isActive = !!roundResult?.isCurrentRound;
   const wins = roundResult?.games.filter((g) => g.result === "win").length ?? 0;
   const losses = roundResult?.games.filter((g) => g.result === "loss").length ?? 0;
   const isEliminated = losses >= 2 || (losses >= 1 && !isBo3);
@@ -106,7 +110,7 @@ function RoundNode({
   const centerContent = !hasResult && !isActive ? (
     <span className="text-2xs text-muted-foreground font-bold">?</span>
   ) : isActive && !hasResult ? (
-    <span className="text-2xs text-gold font-bold">–</span>
+    <span className="text-2xs text-gold font-bold">Next</span>
   ) : hasResult && isWon ? (
     <span className="text-xs font-bold text-win">W</span>
   ) : hasResult && isEliminated ? (
@@ -146,7 +150,7 @@ function RoundNode({
   );
 }
 
-export default function BracketTree({ rounds, outcome, className }: Props) {
+export default function BracketTree({ rounds, outcome, currentRound, className }: Props) {
   const roundMap = new Map(rounds.map((r) => [r.round, r]));
 
   return (
@@ -167,7 +171,7 @@ export default function BracketTree({ rounds, outcome, className }: Props) {
         />
         {ROUND_ORDER.map((roundKey) => (
           <div key={roundKey} className="relative">
-            <RoundNode roundKey={roundKey} roundResult={roundMap.get(roundKey)} />
+            <RoundNode roundKey={roundKey} roundResult={roundMap.get(roundKey)} isActive={roundKey === currentRound} />
           </div>
         ))}
       </div>
@@ -182,7 +186,7 @@ export default function BracketTree({ rounds, outcome, className }: Props) {
               key={roundKey}
               className={cn(
                 "text-2xs leading-tight text-center px-0.5",
-                hasResult ? "text-foreground/70" : "text-muted-foreground/40"
+                hasResult ? "text-foreground/70" : roundKey === currentRound ? "text-gold font-semibold" : "text-muted-foreground/40"
               )}
             >
               {ROUND_LABELS[roundKey]}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import AppLayout from "@/components/layout/AppLayout";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Save, Loader2, AlertTriangle, ClipboardList, Trophy, X as XIcon, Clock } from "lucide-react";
@@ -24,7 +25,8 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useTournamentSession, ROUND_LABELS, TOURNAMENT_TYPE_LABELS } from "@/hooks/useTournamentSession";
 import TournamentRoundSheet from "@/components/tournament/TournamentRoundSheet";
 import StartTournamentSheet from "@/components/tournament/StartTournamentSheet";
-import type { LinkGameResult, RoundResult, RoundKey } from "@/hooks/useTournamentSession";
+import type { LinkGameResult, RoundKey } from "@/hooks/useTournamentSession";
+import type { RoundResult } from "@/components/tournament/BracketTree";
 import type { Database } from "@/integrations/supabase/types";
 import { STANDARD_MODES } from "@/lib/gameModes";
 import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
@@ -162,6 +164,23 @@ const MODE_LABELS: Record<string, string> = {
   dropshot_3v3: "3v3 Dropshot", heatseeker_2v2: "2v2 Heatseeker",
 };
 
+/** Every game logged in this tournament, grouped by round for the bracket. */
+async function loadBracketRounds(tournamentId: string): Promise<RoundResult[]> {
+  const { data: links } = await supabase.from("tournament_games").select("*").eq("tournament_id", tournamentId);
+  if (!links?.length) return [];
+  const { data: games } = await supabase.from("games").select("id, result").in("id", links.map((l) => l.game_id));
+  const results = new Map((games ?? []).map((g) => [g.id, g.result as "win" | "loss"]));
+  const rounds = new Map<string, RoundResult>();
+  links.forEach((l) => {
+    const result = results.get(l.game_id);
+    if (!result) return;
+    const round = rounds.get(l.round) ?? { round: l.round as RoundKey, games: [] };
+    round.games.push({ result, game_number: l.game_number });
+    rounds.set(l.round, round);
+  });
+  return [...rounds.values()];
+}
+
 const LogGame = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -200,6 +219,11 @@ const LogGame = () => {
   const [tournamentLinkResult, setTournamentLinkResult] = useState<LinkGameResult | null>(null);
   const [tournamentBracketRounds, setTournamentBracketRounds] = useState<RoundResult[]>([]);
   const [showRoundSheet, setShowRoundSheet] = useState(false);
+  const [loggedGame, setLoggedGame] = useState<{ tournamentId: string; gameId: string; result: "win" | "loss" } | null>(null);
+  const [fixingResult, setFixingResult] = useState(false);
+  // Set per game, so a ranked match played mid-tournament stays out of the bracket.
+  const [notTournamentGame, setNotTournamentGame] = useState(false);
+  const photoGameType = useRef<GameType | null>(null);
 
   const { sendNotification } = useNotifications();
   const {
@@ -208,6 +232,7 @@ const LogGame = () => {
     currentRound: tournamentRound,
     tournamentGames,
     linkGame: linkGameToTournament,
+    correctResult,
   } = useTournamentSession();
 
   useEffect(() => {
@@ -227,10 +252,13 @@ const LogGame = () => {
     }
   }, [user, authLoading, navigate]);
 
+  const countsForTournament = isTournamentActive && !notTournamentGame;
+
   // Keep gameType in sync with tournament state
   useEffect(() => {
-    if (isTournamentActive) setGameType("tournament");
-  }, [isTournamentActive]);
+    if (countsForTournament) setGameType("tournament");
+    else setGameType((t) => (t === "tournament" ? photoGameType.current ?? "competitive" : t));
+  }, [countsForTournament]);
 
   useEffect(() => {
     if (!user || gameType !== "competitive" || !STANDARD_MODES.includes(gameMode as any)) { setCurrentRank(null); return; }
@@ -268,8 +296,12 @@ const LogGame = () => {
     // Only let Gemini set the game mode when the user chose "Auto" (standard comp).
     // For any pre-selected mode, preserve the user's choice.
     if (isAutoDetect) setGameMode(data.game_mode);
-    // Never let Gemini override game_type when a tournament is active
-    if (!isTournamentActive) setGameType(data.game_type);
+    // A different team size can't be this tournament. Otherwise assume it is,
+    // and never let Gemini override game_type.
+    const otherMode = !!activeTournament && isAutoDetect && !data.game_mode.endsWith(activeTournament.game_mode); // "rumble_3v3" is still 3v3
+    photoGameType.current = data.game_type;
+    setNotTournamentGame(otherMode);
+    if (!isTournamentActive || otherMode) setGameType(data.game_type);
     setPlayers(data.players.map((p) => ({ ...p, damage: (p as any).damage ?? 0 })));
     setImageFile(file);
     setWasPhotoParsed(true);
@@ -336,6 +368,22 @@ const LogGame = () => {
     setMmrChange(me.mmr_change ?? null);
   };
 
+  const fixTournamentResult = async () => {
+    if (!loggedGame) return;
+    const next = loggedGame.result === "win" ? "loss" : "win";
+    setFixingResult(true);
+    try {
+      const linkResult = await correctResult(loggedGame.tournamentId, loggedGame.gameId, next);
+      setTournamentBracketRounds(await loadBracketRounds(loggedGame.tournamentId));
+      setTournamentLinkResult(linkResult);
+      setLoggedGame({ ...loggedGame, result: next });
+    } catch (err) {
+      toast({ title: "Couldn't change the result", description: (err as Error).message, variant: "destructive" });
+    } finally {
+      setFixingResult(false);
+    }
+  };
+
   const namedPlayers = players.filter((p) => p.name.trim());
   const effectiveMe = notInGame ? null : (meName ?? rlName);
   const meMatched = !!effectiveMe && players.some((p) => p.name.trim().toLowerCase() === effectiveMe.trim().toLowerCase());
@@ -355,13 +403,18 @@ const LogGame = () => {
     setConflictGame(null);
     setPlayedAt(new Date().toISOString());
     setSaved(null);
+    photoGameType.current = null;
+    setNotTournamentGame(false);
     setStep("upload");
     window.scrollTo(0, 0);
   };
 
   const startManualEntry = () => {
     // Create empty players based on selected mode (auto-detect defaults to 2v2)
-    const modeForCount = isAutoDetect ? "2v2" : gameMode;
+    const modeForCount = activeTournament && isAutoDetect ? activeTournament.game_mode : isAutoDetect ? "2v2" : gameMode;
+    if (activeTournament && isAutoDetect) setGameMode(activeTournament.game_mode);
+    photoGameType.current = null;
+    setNotTournamentGame(false);
     const count = modeForCount === "1v1" ? 1 : (modeForCount === "2v2" || modeForCount === "hoops_2v2" || modeForCount === "heatseeker_2v2") ? 2 : (modeForCount === "4v4") ? 4 : 3;
     const emptyPlayers: PlayerStat[] = [];
     for (let i = 0; i < count; i++) {
@@ -508,7 +561,7 @@ const LogGame = () => {
           division_change: (gameType === "competitive" && STANDARD_MODES.includes(gameMode as any)) ? divisionChange : null,
           screenshot_url: screenshotUrl,
           logged_via_photo: wasPhotoParsed,
-          tournament_type: isTournamentActive && activeTournament ? activeTournament.tournament_type : null,
+          tournament_type: countsForTournament && activeTournament ? activeTournament.tournament_type : null,
           played_at: playedAt,
         })
         .select()
@@ -676,42 +729,12 @@ const LogGame = () => {
       }
 
       // ── Link to active tournament if one is in progress ───────────────────
-      if (isTournamentActive && activeTournament) {
+      if (countsForTournament && activeTournament) {
         try {
-          const linkResult = await linkGameToTournament(game.id, result);
+          const linkResult = await linkGameToTournament(game.id);
 
-          // Build bracket rounds for the sheet
-          const { data: allTgRows } = await supabase
-            .from("tournament_games")
-            .select("*")
-            .eq("tournament_id", activeTournament.id);
-          const tgRows = allTgRows ?? [];
-
-          const gameIds = tgRows.map((tg) => tg.game_id);
-          const { data: gamesData } = gameIds.length > 0
-            ? await supabase.from("games").select("id, result").in("id", gameIds)
-            : { data: [] };
-          const resultMap = new Map((gamesData ?? []).map((g) => [g.id, g.result as "win" | "loss"]));
-
-          const roundsMap = new Map<string, RoundResult>();
-          tgRows.forEach((tg) => {
-            const gameResult = resultMap.get(tg.game_id);
-            if (!gameResult) return;
-            const existing = roundsMap.get(tg.round);
-            if (existing) {
-              existing.games.push({ result: gameResult, game_number: tg.game_number });
-            } else {
-              roundsMap.set(tg.round, { round: tg.round as RoundKey, games: [{ result: gameResult, game_number: tg.game_number }] });
-            }
-          });
-
-          // Mark current round as active if still in progress
-          if (linkResult.action === "bo3_continue") {
-            const cur = roundsMap.get(linkResult.round);
-            if (cur) cur.isCurrentRound = true;
-          }
-
-          setTournamentBracketRounds(Array.from(roundsMap.values()));
+          setTournamentBracketRounds(await loadBracketRounds(activeTournament.id));
+          setLoggedGame({ tournamentId: activeTournament.id, gameId: game.id, result });
           setTournamentLinkResult(linkResult);
           setShowRoundSheet(true);
           setSaving(false);
@@ -933,6 +956,20 @@ const LogGame = () => {
                 ▸ Mode + Type + Played-at as inline editable chips (popovers don't
                   reflow the card layout when opened)
                 ▸ Rank update inline section (only when ranked Soccar) */}
+            {isTournamentActive && activeTournament && tournamentRound && (
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-gold/30 bg-gold/10 px-4 py-3 cursor-pointer">
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">Tournament game</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {countsForTournament
+                      ? `Counts as ${ROUND_LABELS[tournamentRound]} of your ${activeTournament.game_mode} run`
+                      : "Saved as a normal game. Your bracket won't move."}
+                  </span>
+                </span>
+                <Switch checked={!notTournamentGame} onCheckedChange={(on) => setNotTournamentGame(!on)} aria-label="Counts toward your tournament" />
+              </label>
+            )}
+
             <Card className="border-border/50 bg-card">
               <CardContent className="pt-5 pb-4 space-y-4">
                 {/* Result toggle */}
@@ -988,7 +1025,7 @@ const LogGame = () => {
                   <span className="text-border/60">·</span>
 
                   {/* Type chip */}
-                  <Select value={gameType} onValueChange={(v) => setGameType(v as GameType)} disabled={isTournamentActive}>
+                  <Select value={gameType} onValueChange={(v) => setGameType(v as GameType)} disabled={countsForTournament}>
                     <SelectTrigger className="h-8 w-auto px-2.5 text-xs gap-1 rounded-full border-border/50">
                       <SelectValue />
                     </SelectTrigger>
@@ -1414,10 +1451,14 @@ const LogGame = () => {
 
       <TournamentRoundSheet
         open={showRoundSheet}
-        onOpenChange={setShowRoundSheet}
+        // The game is saved by now, so never leave it behind to be saved twice.
+        onOpenChange={(open) => { setShowRoundSheet(open); if (!open) resetForNextGame(); }}
         linkResult={tournamentLinkResult}
         bracketRounds={tournamentBracketRounds}
         outcome={tournamentLinkResult?.action === "champion" ? "winner" : tournamentLinkResult?.action === "eliminated" ? "eliminated" : null}
+        loggedResult={loggedGame?.result}
+        onFixResult={fixTournamentResult}
+        fixing={fixingResult}
       />
       <StartTournamentSheet open={showStartTournament} onOpenChange={setShowStartTournament} />
     </AppLayout>

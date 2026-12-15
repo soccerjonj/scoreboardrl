@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { calculateContributionScores } from "@/lib/carryScore";
 import { linkPlayersByName } from "@/lib/playerLinking";
+import { bracketUndoFor } from "@/lib/tournamentProgress";
+import { requestTournamentSync } from "@/hooks/useTournamentSession";
 import type { GGame, GPlayer } from "@/lib/gameView";
 
 export type PlayerEdit = { id: string; player_name: string; score: number; goals: number; assists: number; saves: number; shots: number; is_mvp: boolean };
@@ -101,11 +103,21 @@ export function useGameActions(rlName: string | null) {
 
   const deleteGame = useCallback(async (gameId: string): Promise<boolean> => {
     try {
+      const undoBracket = await bracketUndoFor(gameId);
       const a = await supabase.from("game_players").delete().eq("game_id", gameId);
       if (a.error) throw a.error;
       const b = await supabase.from("games").delete().eq("id", gameId);
       if (b.error) throw b.error;
-      toast({ title: "Game deleted" });
+      if (undoBracket) {
+        try {
+          await undoBracket();
+          requestTournamentSync(true);
+        } catch {
+          toast({ title: "Game deleted, but the bracket didn't update", description: "Open the tournament to check its round.", variant: "destructive" });
+          return true;
+        }
+      }
+      toast({ title: "Game deleted", description: undoBracket ? "Your bracket is back to that round." : undefined });
       return true;
     } catch (err) {
       toast({ title: "Couldn't delete", description: (err as Error).message, variant: "destructive" });

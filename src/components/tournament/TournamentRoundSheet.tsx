@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Trophy, ChevronRight, Check, X, Zap } from "lucide-react";
+import { Trophy, ChevronRight, Check, X, Zap, Loader2 } from "lucide-react";
 import { ROUND_LABELS, ROUND_ORDER, RoundKey, LinkGameResult } from "@/hooks/useTournamentSession";
 import BracketTree, { RoundResult } from "./BracketTree";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,10 @@ interface Props {
   linkResult: LinkGameResult | null;
   bracketRounds: RoundResult[];
   outcome?: string | null;
+  /** What the game was saved as, so a misread photo can be corrected here. */
+  loggedResult?: "win" | "loss";
+  onFixResult?: () => void;
+  fixing?: boolean;
 }
 
 export default function TournamentRoundSheet({
@@ -20,10 +24,15 @@ export default function TournamentRoundSheet({
   linkResult,
   bracketRounds,
   outcome,
+  loggedResult,
+  onFixResult,
+  fixing = false,
 }: Props) {
   const navigate = useNavigate();
 
   if (!linkResult) return null;
+
+  const currentRound = linkResult.action === "advanced" ? linkResult.nextRound : linkResult.action === "bo3_continue" ? linkResult.round : null;
 
   const isChampion = linkResult.action === "champion";
   const isEliminated = linkResult.action === "eliminated";
@@ -35,10 +44,8 @@ export default function TournamentRoundSheet({
     navigate("/dashboard");
   };
 
-  const handleLogNext = () => {
-    onOpenChange(false);
-    navigate("/log-game");
-  };
+  // We're already on the log page; closing the sheet clears it for the next game.
+  const handleLogNext = () => onOpenChange(false);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -109,7 +116,7 @@ export default function TournamentRoundSheet({
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             Your Bracket
           </p>
-          <BracketTree rounds={bracketRounds} outcome={outcome} />
+          <BracketTree rounds={bracketRounds} outcome={outcome} currentRound={currentRound} />
         </div>
 
         {/* Actions */}
@@ -138,6 +145,13 @@ export default function TournamentRoundSheet({
             </Button>
           )}
         </div>
+
+        {onFixResult && loggedResult && (
+          <Button variant="ghost" size="sm" className="w-full mt-3 text-muted-foreground" disabled={fixing} onClick={onFixResult}>
+            {fixing && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+            Wrong result? Change it to a {loggedResult === "win" ? "loss" : "win"}
+          </Button>
+        )}
       </SheetContent>
     </Sheet>
   );

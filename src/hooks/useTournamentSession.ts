@@ -3,23 +3,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { markReadWhere, type Notification } from "@/hooks/useNotifications";
 import { TOURNAMENT_TYPE_LABELS } from "@/lib/gameModes";
+import { ROUND_ORDER, LATER_ROUND_PLAYED, hasLaterRound, isBo3, isStale, settleRound } from "@/lib/tournamentProgress";
+import type { LinkGameResult, RoundKey } from "@/lib/tournamentProgress";
 import type { Database } from "@/integrations/supabase/types";
 
 export type TournamentType = "soccar" | "pentathlon" | "heatseeker" | "rumble";
-export type RoundKey = "round_1" | "round_2" | "quarter_final" | "semi_final" | "final";
+export type { LinkGameResult, RoundKey };
 export type GameMode = Database["public"]["Enums"]["game_mode"];
 
 export type Tournament = Database["public"]["Tables"]["tournaments"]["Row"];
 export type TournamentGame = Database["public"]["Tables"]["tournament_games"]["Row"];
 export type TournamentParticipant = Database["public"]["Tables"]["tournament_participants"]["Row"];
 
-export const ROUND_ORDER: RoundKey[] = [
-  "round_1",
-  "round_2",
-  "quarter_final",
-  "semi_final",
-  "final",
-];
+export { ROUND_ORDER };
 
 export const ROUND_LABELS: Record<RoundKey, string> = {
   round_1: "Round 1",
@@ -39,7 +35,6 @@ export const ROUND_SHORT: Record<RoundKey, string> = {
 
 export { TOURNAMENT_TYPE_LABELS };
 
-const BO3_ROUNDS: RoundKey[] = ["semi_final", "final"];
 const ACTIVE_TOURNAMENT_KEY = "activeTournamentId";
 /** Coming back to the app re-checks the server, but not more often than this. */
 const RESYNC_MIN_GAP_MS = 3000;
@@ -50,23 +45,11 @@ const clearInviteNotification = (tournamentId: string) =>
   markReadWhere((n: Notification) =>
     n.type === "tournament_invite" && (n.payload as { tournament_id?: string } | null)?.tournament_id === tournamentId);
 
-/** Ask every mounted tournament view to re-check the server (e.g. on pull-to-refresh). */
-export const requestTournamentSync = () => window.dispatchEvent(new Event(SYNC_EVENT));
-
-function nextRound(round: RoundKey): RoundKey | null {
-  const idx = ROUND_ORDER.indexOf(round);
-  return idx < ROUND_ORDER.length - 1 ? ROUND_ORDER[idx + 1] : null;
-}
-
-function isBo3(round: RoundKey) {
-  return BO3_ROUNDS.includes(round);
-}
-
-export type LinkGameResult =
-  | { action: "advanced"; nextRound: RoundKey }
-  | { action: "eliminated"; round: RoundKey }
-  | { action: "bo3_continue"; wins: number; losses: number; round: RoundKey }
-  | { action: "champion" };
+/**
+ * Ask every mounted tournament view to re-check the server (e.g. on
+ * pull-to-refresh). `force` skips the minimum gap, for when we know it changed.
+ */
+export const requestTournamentSync = (force = false) => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { force } }));
 
 export type PendingInvite = {
   tournament_id: string;
@@ -126,13 +109,13 @@ export function useTournamentSession() {
   const refreshPendingInvites = useCallback(async (myUserId: string) => {
     const { data, error } = await supabase
       .from("tournament_participants")
-      .select("id, tournament_id, tournaments!inner(id, user_id, game_mode, tournament_type, status)")
+      .select("id, tournament_id, tournaments!inner(id, user_id, game_mode, tournament_type, status, created_at)")
       .eq("user_id", myUserId)
       .eq("status", "invited")
       .eq("tournaments.status", "active");
     if (error) return;
     // Filter out rows where the join didn't return a tournament (e.g. RLS skip)
-    const rows = ((data ?? []) as any[]).filter((r) => r && r.tournaments);
+    const rows = ((data ?? []) as any[]).filter((r) => r && r.tournaments && !isStale(r.tournaments.created_at));
 
     if (rows.length === 0) {
       setPendingInvites([]);
@@ -179,13 +162,29 @@ export function useTournamentSession() {
       .select("tournament_id, tournaments!inner(id, status, created_at)")
       .eq("user_id", user.id)
       .eq("status", "joined")
-      .eq("tournaments.status", "active")
-      .order("created_at", { foreignTable: "tournaments", ascending: false })
-      .limit(1);
+      .eq("tournaments.status", "active");
     if (error) return;
 
+    // A run that was never finished would otherwise swallow the next ranked
+    // game, so one with nothing logged for hours is closed without a result.
+    const startedAt = (r: { tournaments: unknown }) => (r.tournaments as { created_at: string }).created_at;
+    const maybeStale = (tps ?? []).filter((r) => isStale(startedAt(r))).map((r) => r.tournament_id);
+    const stale = new Set<string>();
+    if (maybeStale.length) {
+      const { data: links, error: linksErr } = await supabase
+        .from("tournament_games").select("tournament_id, created_at").in("tournament_id", maybeStale);
+      if (linksErr) return;
+      (tps ?? []).filter((r) => maybeStale.includes(r.tournament_id)).forEach((r) => {
+        const times = links.filter((l) => l.tournament_id === r.tournament_id).map((l) => l.created_at);
+        if (isStale(startedAt(r), times)) stale.add(r.tournament_id);
+      });
+      if (stale.size) await supabase.from("tournaments").update({ status: "completed" }).in("id", [...stale]).eq("status", "active");
+    }
+
     if (started === version.current) {
-      const tournamentId = tps?.[0]?.tournament_id;
+      const tournamentId = (tps ?? [])
+        .filter((r) => !stale.has(r.tournament_id))
+        .sort((a, b) => Date.parse(startedAt(b)) - Date.parse(startedAt(a)))[0]?.tournament_id;
       if (tournamentId) {
         await loadTournament(tournamentId);
       } else {
@@ -206,8 +205,9 @@ export function useTournamentSession() {
   // replayed, so check the server again on the way back.
   useEffect(() => {
     if (!user) return;
-    const resync = () => {
-      if (document.visibilityState === "hidden" || Date.now() - lastSync.current < RESYNC_MIN_GAP_MS) return;
+    const resync = (e: Event) => {
+      const force = !!(e as CustomEvent<{ force?: boolean }>).detail?.force;
+      if (!force && (document.visibilityState === "hidden" || Date.now() - lastSync.current < RESYNC_MIN_GAP_MS)) return;
       void sync();
     };
     document.addEventListener("visibilitychange", resync);
@@ -331,6 +331,9 @@ export function useTournamentSession() {
     async (gameMode: GameMode, tournamentType: TournamentType, partnerUserIds: string[] = []) => {
       if (!user) return;
 
+      // One run at a time, or the old one comes back when this one ends.
+      await supabase.from("tournaments").update({ status: "completed" }).eq("user_id", user.id).eq("status", "active");
+
       // 1. Insert tournament row
       const { data: t, error: tErr } = await supabase
         .from("tournaments")
@@ -350,10 +353,11 @@ export function useTournamentSession() {
           status: "invited",
         })),
       ];
-      const { data: tps } = await supabase
+      const { data: tps, error: tpErr } = await supabase
         .from("tournament_participants")
         .insert(participantRows)
         .select();
+      if (tpErr) throw tpErr;
 
       // 3. Send invite notifications to partners (best-effort, fire-and-forget)
       if (partnerUserIds.length > 0) {
@@ -382,6 +386,7 @@ export function useTournamentSession() {
       setActiveTournament(t);
       setTournamentGames([]);
       setParticipants(tps ?? []);
+      requestTournamentSync(true);
     },
     [user]
   );
@@ -390,79 +395,74 @@ export function useTournamentSession() {
   // Works from the server's copy of the round and its games, because a teammate
   // may have logged something this device hasn't heard about yet. Throws if the
   // tournament can't be updated, so the caller can say so.
+  const settle = useCallback(async (id: string, round: RoundKey) => {
+    const { tournament, result } = await settleRound(id, round);
+    const { data: links } = await supabase.from("tournament_games").select("*").eq("tournament_id", id);
+    version.current++;
+    const active = tournament.status === "active";
+    if (active) localStorage.setItem(ACTIVE_TOURNAMENT_KEY, id);
+    else localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
+    setActiveTournament(active ? tournament : null);
+    setTournamentGames(active ? links ?? [] : []);
+    if (!active) setParticipants([]);
+    requestTournamentSync(true);
+    return result;
+  }, []);
+
   const linkGame = useCallback(
-    async (gameId: string, result: "win" | "loss"): Promise<LinkGameResult> => {
+    async (gameId: string): Promise<LinkGameResult> => {
       if (!activeTournament) throw new Error("No active tournament");
       const id = activeTournament.id;
 
-      const { data: current, error: curErr } = await supabase.from("tournaments").select("*").eq("id", id).single();
-      if (curErr) throw curErr;
-      const clear = () => {
+      const [current, links] = await Promise.all([
+        supabase.from("tournaments").select("*").eq("id", id).single(),
+        supabase.from("tournament_games").select("*").eq("tournament_id", id),
+      ]);
+      if (current.error) throw current.error;
+      if (links.error) throw links.error;
+
+      // Replacing a teammate's version of a game keeps its place in the bracket.
+      const existing = links.data.find((l) => l.game_id === gameId);
+      if (existing) return settle(id, existing.round as RoundKey);
+
+      if (current.data.status !== "active") {
         version.current++;
         localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);
         setActiveTournament(null);
         setTournamentGames([]);
         setParticipants([]);
-      };
-      if (current.status !== "active") {
-        clear();
         throw new Error("That tournament has already ended.");
       }
-      const round = current.current_round as RoundKey;
-
-      const { data: before, error: beforeErr } = await supabase
-        .from("tournament_games")
-        .select("*")
-        .eq("tournament_id", id)
-        .eq("round", round);
-      if (beforeErr) throw beforeErr;
-
-      const { data: tgRow, error: linkErr } = await supabase
-        .from("tournament_games")
-        .insert({ tournament_id: id, game_id: gameId, round, game_number: (before?.length ?? 0) + 1 })
-        .select()
-        .single();
-      if (linkErr) throw linkErr;
-      setTournamentGames((prev) => (prev.some((tg) => tg.id === tgRow.id) ? prev : [...prev, tgRow]));
-
-      // A blocked update comes back as zero rows, not as an error.
-      const update = async (values: { current_round?: RoundKey; status?: string; outcome?: string }) => {
-        const { data, error } = await supabase.from("tournaments").update(values).eq("id", id).select("id");
-        if (error) throw error;
-        if (!data?.length) throw new Error("The tournament couldn't be updated.");
-      };
-      const advance = async (): Promise<LinkGameResult> => {
-        const next = nextRound(round);
-        if (!next) {
-          await update({ status: "completed", outcome: "winner" });
-          clear();
-          return { action: "champion" };
-        }
-        await update({ current_round: next });
-        version.current++;
-        setActiveTournament({ ...current, current_round: next });
-        return { action: "advanced", nextRound: next };
-      };
-      const eliminate = async (): Promise<LinkGameResult> => {
-        await update({ status: "completed", outcome: "eliminated" });
-        clear();
-        return { action: "eliminated", round };
-      };
-
-      if (!isBo3(round)) return result === "win" ? advance() : eliminate();
-
-      const { data: played, error: playedErr } = await supabase
-        .from("games")
-        .select("id, result")
-        .in("id", [...(before ?? []), tgRow].map((tg) => tg.game_id));
-      if (playedErr) throw playedErr;
-      const wins = (played ?? []).filter((g) => g.result === "win").length;
-      const losses = (played ?? []).filter((g) => g.result === "loss").length;
-      if (wins >= 2) return advance();
-      if (losses >= 2) return eliminate();
-      return { action: "bo3_continue", wins, losses, round };
+      const round = current.data.current_round as RoundKey;
+      const game_number = Math.max(0, ...links.data.filter((l) => l.round === round).map((l) => l.game_number)) + 1;
+      const { error } = await supabase.from("tournament_games").insert({ tournament_id: id, game_id: gameId, round, game_number });
+      if (error) throw error;
+      return settle(id, round);
     },
-    [activeTournament]
+    [activeTournament, settle]
+  );
+
+  // ── Fix a game that was saved with the wrong result ──────────────────────
+  const correctResult = useCallback(
+    async (tournamentId: string, gameId: string, result: "win" | "loss"): Promise<LinkGameResult> => {
+      const { data: links, error } = await supabase.from("tournament_games").select("*").eq("tournament_id", tournamentId);
+      if (error) throw error;
+      const round = links.find((l) => l.game_id === gameId)?.round as RoundKey | undefined;
+      if (!round) throw new Error("That game isn't part of the tournament any more.");
+      if (hasLaterRound(links, round)) throw new Error(LATER_ROUND_PLAYED);
+
+      const setResult = (value: "win" | "loss") => supabase.from("games").update({ result: value }).eq("id", gameId).select("id");
+      const saved = await setResult(result);
+      if (saved.error) throw saved.error;
+      if (!saved.data?.length) throw new Error("Only the person who logged this game can change it.");
+      try {
+        return await settle(tournamentId, round);
+      } catch (err) {
+        await setResult(result === "win" ? "loss" : "win");
+        throw err;
+      }
+    },
+    [settle]
   );
 
   // ── Accept / decline pending invite ──────────────────────────────────────
@@ -536,6 +536,7 @@ export function useTournamentSession() {
     loading,
     startTournament,
     linkGame,
+    correctResult,
     endSession,
     acceptInvite,
     declineInvite,

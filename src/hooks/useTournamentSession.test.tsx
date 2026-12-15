@@ -1,59 +1,16 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** A tiny in-memory Supabase: enough filtering to run the hook for real. */
-const { db, flags, client } = vi.hoisted(() => {
-  type Rec = Record<string, unknown>;
-  const db: Record<string, Rec[]> = {};
-  const flags = { offline: false, blockUpdates: false };
-  const from = (table: string) => {
-    const filters: Array<(r: Rec) => boolean> = [];
-    let op: "select" | "insert" | "update" = "select";
-    let values: Rec = {};
-    let single = false;
-    const run = () => {
-      if (flags.offline) return { data: null, error: new Error("Failed to fetch") };
-      const all = (db[table] ??= []);
-      let rows: Rec[];
-      if (op === "insert") {
-        rows = [{ id: `${table}-${all.length + 1}`, ...values }];
-        all.push(...rows);
-      } else {
-        const view = table === "tournament_participants" ? all.map((r) => ({ ...r, tournaments: db.tournaments.find((t) => t.id === r.tournament_id) })) : all;
-        rows = view.filter((r) => filters.every((f) => f(r)));
-        if (op === "update") {
-          rows = flags.blockUpdates ? [] : all.filter((r) => filters.every((f) => f(r)));
-          rows.forEach((r) => Object.assign(r, values));
-        }
-      }
-      return { data: single ? (rows[0] ? { ...rows[0] } : null) : rows.map((r) => ({ ...r })), error: null };
-    };
-    const get = (r: Rec, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Rec)?.[k], r);
-    const q: Rec = {
-      select: () => q, order: () => q, limit: () => q,
-      insert: (v: Rec) => { op = "insert"; values = v; return q; },
-      update: (v: Rec) => { op = "update"; values = v; return q; },
-      eq: (c: string, v: unknown) => { filters.push((r) => get(r, c) === v); return q; },
-      in: (c: string, v: unknown[]) => { filters.push((r) => v.includes(get(r, c))); return q; },
-      single: () => { single = true; return q; },
-      maybeSingle: () => { single = true; return q; },
-      then: (ok: (x: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve().then(run).then(ok, no),
-    };
-    return q;
-  };
-  const channel = () => { const c: Rec = { on: () => c, subscribe: () => c }; return c; };
-  return { db, flags, client: { from, channel, removeChannel: () => {} } };
-});
-vi.mock("@/integrations/supabase/client", () => ({ supabase: client }));
+vi.mock("@/integrations/supabase/client", () => import("@/test/fakeSupabase"));
 const user = vi.hoisted(() => ({ id: "kai" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user }) }));
 
+import { db, flags, resetDb } from "@/test/fakeSupabase";
 import { requestTournamentSync, useTournamentSession } from "./useTournamentSession";
 
 const tournament = () => db.tournaments[0];
 const setup = (round = "round_1", status = "joined") => {
-  for (const k of Object.keys(db)) delete db[k];
-  flags.offline = flags.blockUpdates = false;
+  resetDb();
   db.tournaments = [{ id: "t1", user_id: "jon", game_mode: "2v2", tournament_type: "soccar", status: "active", outcome: null, current_round: round }];
   db.tournament_participants = [{ id: "p1", tournament_id: "t1", user_id: "jon", status: "joined" }, { id: "p2", tournament_id: "t1", user_id: "kai", status }];
   db.profiles = [{ user_id: "jon", username: "jon", rl_account_name: "Jon" }];
@@ -72,7 +29,7 @@ describe("useTournamentSession as an invited teammate", () => {
   it("moves the round on when the teammate logs a win", async () => {
     const { result } = await open();
     let out: unknown;
-    await act(async () => { out = await result.current.linkGame("g1", "win"); });
+    await act(async () => { out = await result.current.linkGame("g1"); });
     expect(out).toEqual({ action: "advanced", nextRound: "round_2" });
     expect(tournament().current_round).toBe("round_2");
     expect(result.current.currentRound).toBe("round_2");
@@ -80,7 +37,7 @@ describe("useTournamentSession as an invited teammate", () => {
 
   it("ends the run when the teammate logs a loss", async () => {
     const { result } = await open();
-    await act(async () => { await result.current.linkGame("g2", "loss"); });
+    await act(async () => { await result.current.linkGame("g2"); });
     expect(tournament()).toMatchObject({ status: "completed", outcome: "eliminated" });
     expect(result.current.isActive).toBe(false);
   });
@@ -91,7 +48,7 @@ describe("useTournamentSession as an invited teammate", () => {
     tournament().current_round = "semi_final";
     db.tournament_games.push({ id: "tg0", tournament_id: "t1", game_id: "g1", round: "semi_final", game_number: 1 });
     let out: unknown;
-    await act(async () => { out = await result.current.linkGame("g3", "win"); });
+    await act(async () => { out = await result.current.linkGame("g3"); });
     expect(out).toEqual({ action: "advanced", nextRound: "final" });
     expect(db.tournament_games[1]).toMatchObject({ round: "semi_final", game_number: 2 });
   });
@@ -99,13 +56,13 @@ describe("useTournamentSession as an invited teammate", () => {
   it("says so when the server refuses the update or the run is over", async () => {
     const { result } = await open();
     flags.blockUpdates = true;
-    await act(async () => { await expect(result.current.linkGame("g1", "win")).rejects.toThrow(/couldn't be updated/); });
+    await act(async () => { await expect(result.current.linkGame("g1")).rejects.toThrow(/couldn't be updated/); });
     expect(result.current.currentRound).toBe("round_1");
 
     flags.blockUpdates = false;
     tournament().status = "completed";
     const links = db.tournament_games.length;
-    await act(async () => { await expect(result.current.linkGame("g3", "win")).rejects.toThrow(/already ended/); });
+    await act(async () => { await expect(result.current.linkGame("g3")).rejects.toThrow(/already ended/); });
     expect(db.tournament_games).toHaveLength(links);
   });
 
@@ -130,5 +87,50 @@ describe("useTournamentSession as an invited teammate", () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
     await act(async () => { requestTournamentSync(); await new Promise((r) => setTimeout(r, 20)); });
     expect(result.current.isActive).toBe(true);
+  });
+
+  it("puts the run back when a misread loss is corrected", async () => {
+    const { result } = await open();
+    await act(async () => { await result.current.linkGame("g2"); });
+    expect(result.current.isActive).toBe(false);
+
+    let out: unknown;
+    await act(async () => { out = await result.current.correctResult("t1", "g2", "win"); });
+    expect(out).toEqual({ action: "advanced", nextRound: "round_2" });
+    expect(tournament()).toMatchObject({ status: "active", outcome: null, current_round: "round_2" });
+    expect(result.current.currentRound).toBe("round_2");
+  });
+
+  it("won't change a result once a later round is played", async () => {
+    const { result } = await open();
+    await act(async () => { await result.current.linkGame("g1"); });
+    await act(async () => { await result.current.linkGame("g3"); });
+    await act(async () => { await expect(result.current.correctResult("t1", "g1", "loss")).rejects.toThrow(/later round/); });
+    expect(db.games[0].result).toBe("win");
+    expect(tournament().current_round).toBe("quarter_final");
+  });
+
+  it("keeps a replaced game in its own round", async () => {
+    const { result } = await open();
+    await act(async () => { await result.current.linkGame("g1"); });
+    // "Use my version" points the existing bracket entry at the new game first.
+    db.tournament_games[0].game_id = "g3";
+    await act(async () => { await result.current.linkGame("g3"); });
+    expect(db.tournament_games).toHaveLength(1);
+    expect(tournament().current_round).toBe("round_2");
+  });
+
+  it("closes a forgotten run, but not one still being played", async () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    tournament().created_at = hoursAgo(8);
+    db.tournament_games = [{ id: "tg", tournament_id: "t1", game_id: "g1", round: "round_1", game_number: 1, created_at: hoursAgo(1) }];
+    const playing = await open();
+    expect(playing.result.current.isActive).toBe(true);
+    playing.unmount();
+
+    db.tournament_games[0].created_at = hoursAgo(7);
+    const forgotten = await open();
+    expect(forgotten.result.current.isActive).toBe(false);
+    expect(tournament()).toMatchObject({ status: "completed", outcome: null });
   });
 });

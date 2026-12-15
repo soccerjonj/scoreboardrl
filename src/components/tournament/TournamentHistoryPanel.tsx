@@ -140,7 +140,6 @@ function TournamentCard({ tournament, userId, autoExpand = false }: { tournament
           roundsMap.set(tg.round, {
             round: tg.round as RoundKey,
             games: [{ result: res, game_number: tg.game_number }],
-            isCurrentRound: tournament.status === "active" && tg.round === tournament.current_round,
           });
         }
       });

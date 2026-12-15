@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 type Tournament = {
   id: string;
+  user_id: string;
   game_mode: string;
   tournament_type: string;
   status: string;
@@ -61,7 +62,7 @@ function highestRound(rounds: RoundResult[]): string {
   return "Round 1";
 }
 
-function TournamentCard({ tournament, autoExpand = false }: { tournament: Tournament; autoExpand?: boolean }) {
+function TournamentCard({ tournament, viewerId, autoExpand = false }: { tournament: Tournament; viewerId: string; autoExpand?: boolean }) {
   const [expanded, setExpanded] = useState(autoExpand);
   const [bracketRounds, setBracketRounds] = useState<RoundResult[]>([]);
   const [games, setGames] = useState<GameResult[]>([]);
@@ -117,7 +118,6 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
           roundsMap.set(tg.round, {
             round: tg.round as RoundKey,
             games: [{ result: res, game_number: tg.game_number }],
-            isCurrentRound: tournament.status === "active" && tg.round === tournament.current_round,
           });
         }
       });
@@ -138,7 +138,13 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
   const isActive = tournament.status === "active";
 
   // Aggregate stats
-  const allPlayers = games.flatMap((g) => g.game_players);
+  // Our side only. The owner stands in when you're looking at a friend's run.
+  const teamPlayers = games.flatMap((g) => {
+    const us = [viewerId, tournament.user_id]
+      .map((id) => g.game_players.find((p) => p.user_id === id))
+      .find((p) => p?.team);
+    return us ? g.game_players.filter((p) => p.team === us.team) : [];
+  });
   const totalGames = games.length;
   const wins = games.filter((g) => g.result === "win").length;
 
@@ -185,6 +191,11 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
                     Out · {highestRound(bracketRounds)}
                   </Badge>
                 )}
+                {!isWinner && !isEliminated && !isActive && (
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0 text-muted-foreground border-border/50">
+                    Not finished
+                  </Badge>
+                )}
                 {isActive && (
                   <Badge variant="outline" className="text-2xs px-1.5 py-0 text-primary border-primary/30 animate-pulse">
                     Live
@@ -217,7 +228,7 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Bracket</p>
               {bracketRounds.length > 0 ? (
-                <BracketTree rounds={bracketRounds} outcome={tournament.outcome} />
+                <BracketTree rounds={bracketRounds} outcome={tournament.outcome} currentRound={isActive ? tournament.current_round : null} />
               ) : (
                 <p className="text-xs text-muted-foreground">No games logged yet.</p>
               )}
@@ -226,14 +237,14 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
             {/* Aggregate stats */}
             {totalGames > 0 && (
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Tournament Stats</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Team Stats</p>
                 <div className="grid grid-cols-5 gap-2">
                   {[
                     { label: "Games", value: totalGames },
                     { label: "Wins", value: wins },
-                    { label: "Goals", value: allPlayers.reduce((s, p) => s + (p.goals ?? 0), 0) },
-                    { label: "Assists", value: allPlayers.reduce((s, p) => s + (p.assists ?? 0), 0) },
-                    { label: "Saves", value: allPlayers.reduce((s, p) => s + (p.saves ?? 0), 0) },
+                    { label: "Goals", value: teamPlayers.reduce((s, p) => s + (p.goals ?? 0), 0) },
+                    { label: "Assists", value: teamPlayers.reduce((s, p) => s + (p.assists ?? 0), 0) },
+                    { label: "Saves", value: teamPlayers.reduce((s, p) => s + (p.saves ?? 0), 0) },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex flex-col items-center py-2 rounded-lg bg-background/60">
                       <span className="font-display font-bold text-base">{value}</span>
@@ -250,8 +261,6 @@ function TournamentCard({ tournament, autoExpand = false }: { tournament: Tourna
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Games</p>
                 <div className="space-y-2">
                   {games.map((g) => {
-                    const tgRow = (bracketRounds.flatMap((r) => r.games).length > 0)
-                      ? null : null;
                     const isWin = g.result === "win";
                     return (
                       <div key={g.id} className={cn(
@@ -384,7 +393,7 @@ export default function Tournaments() {
         ) : (
           <div className="space-y-3">
             {tournaments.map((t) => (
-              <TournamentCard key={t.id} tournament={t} autoExpand={focusId === t.id} />
+              <TournamentCard key={t.id} tournament={t} viewerId={user!.id} autoExpand={focusId === t.id} />
             ))}
           </div>
         )}

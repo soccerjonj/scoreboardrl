@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Trophy, Loader2, Plus, Minimize2, X as XIcon, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -104,7 +104,6 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
           roundsMap.set(tg.round, {
             round: tg.round as RoundKey,
             games: [{ result: res, game_number: tg.game_number }],
-            isCurrentRound: tg.round === activeTournament.current_round,
           });
         }
       });
@@ -191,7 +190,7 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
     const totalGames = games.length;
     const wins = games.filter((g) => g.result === "win").length;
     // Last ~10 results, oldest -> newest for natural left-to-right reading
-    const wlHistory = games.slice(0, 10).map((g) => g.result as "win" | "loss" | string).reverse();
+    const wlHistory = games.slice(-10).map((g) => g.result as "win" | "loss" | string);
 
     return { teamTotals, teammates, teamSize, totalGames, wins, goalsFor, goalsAgainst, wlHistory };
   }, [games, user?.id, activeTournament?.game_mode]);
@@ -207,7 +206,9 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="h-[100dvh] max-h-[100dvh] p-0 flex flex-col rounded-none sm:rounded-t-xl border-t border-gold/30"
+        // Minimize replaces the built-in close button, which would sit on top of it
+        // (and under the notch). It's the only button directly inside the sheet.
+        className="h-[100dvh] max-h-[100dvh] p-0 flex flex-col rounded-none sm:rounded-t-xl border-t border-gold/30 [&>button]:hidden"
       >
         {/* Header — push below the device's status bar / notch / dynamic island */}
         <div
@@ -217,9 +218,9 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
           <div className="flex items-center gap-2 min-w-0">
             <Trophy className="w-5 h-5 text-gold shrink-0" />
             <div className="min-w-0">
-              <p className="text-sm font-display font-bold text-gold leading-tight">
+              <SheetTitle className="text-sm font-display font-bold text-gold leading-tight">
                 Tournament Mode
-              </p>
+              </SheetTitle>
               <p className="text-xs text-gold/70 leading-tight">
                 {activeTournament.game_mode} {TOURNAMENT_TYPE_LABELS[activeTournament.tournament_type as keyof typeof TOURNAMENT_TYPE_LABELS] ?? activeTournament.tournament_type}
                 {currentRound && ` · ${ROUND_LABELS[currentRound]}`}
@@ -246,12 +247,13 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-loss hover:bg-loss/10 transition-colors"
               >
                 <XIcon className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{isOwner ? "End" : "Leave"}</span>
+                <span>{isOwner ? "End" : "Leave"}</span>
               </button>
             )}
             <button
               onClick={() => onOpenChange(false)}
               title="Minimize"
+              aria-label="Minimize"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
             >
               <Minimize2 className="w-3.5 h-3.5" />
@@ -313,16 +315,7 @@ export default function TournamentModeSheet({ open, onOpenChange }: Props) {
               {/* Bracket */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Bracket</p>
-                {bracketRounds.length > 0 ? (
-                  <BracketTree rounds={bracketRounds} />
-                ) : (
-                  <div className="rounded-lg border border-dashed border-border/40 px-4 py-6 text-center">
-                    <Trophy className="w-6 h-6 text-muted-foreground/40 mx-auto mb-2" />
-                    <p className="text-xs text-muted-foreground">
-                      No games logged yet — log your first game to populate the bracket.
-                    </p>
-                  </div>
-                )}
+                <BracketTree rounds={bracketRounds} currentRound={currentRound} />
               </div>
 
               {/* Team stats — same hero recap + compact roster as elsewhere */}

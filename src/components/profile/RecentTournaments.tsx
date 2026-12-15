@@ -195,7 +195,6 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
           roundsMap.set(tg.round, {
             round: tg.round as RoundKey,
             games: [{ result: res, game_number: tg.game_number }],
-            isCurrentRound: tournament.status === "active" && tg.round === tournament.current_round,
           });
         }
       });
@@ -349,7 +348,7 @@ function TournamentRow({ tournament, profileUserId }: { tournament: RecentTourna
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Bracket</p>
             {bracketRounds.length > 0 ? (
-              <BracketTree rounds={bracketRounds} outcome={tournament.outcome} />
+              <BracketTree rounds={bracketRounds} outcome={tournament.outcome} currentRound={isActive ? tournament.current_round : null} />
             ) : !loadingDetail ? (
               <p className="text-xs text-muted-foreground">No games logged yet.</p>
             ) : null}
