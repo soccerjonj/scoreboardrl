@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
   while (true) {
     const { data: rows, error: selErr } = await admin
       .from("games")
-      .select("id, screenshot_url")
+      .select("id, created_by, screenshot_url")
       .not("screenshot_url", "is", null)
       .lt("played_at", cutoff)
       .limit(batchSize);
@@ -154,7 +154,9 @@ Deno.serve(async (req) => {
         continue;
       }
       ids.push((r as any).id);
-      paths.push(url.slice(idx + marker.length));
+      // Only ever delete from the uploader's own folder.
+      const path = url.slice(idx + marker.length);
+      if (path.startsWith(`${(r as any).created_by}/`)) paths.push(path);
     }
 
     if (dryRun) {
@@ -201,13 +203,22 @@ Deno.serve(async (req) => {
   let avatarsDeleted = 0;
   try {
     const marker = `/storage/v1/object/public/${BUCKET}/`;
-    const { data: profs } = await admin
-      .from("profiles")
-      .select("avatar_url")
-      .not("avatar_url", "is", null);
+    // Page through every profile: a missed one would lose its picture.
+    const profs: Array<{ avatar_url: string | null }> = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await admin
+        .from("profiles")
+        .select("avatar_url")
+        .not("avatar_url", "is", null)
+        .order("user_id")
+        .range(from, from + 999);
+      if (error) throw error;
+      profs.push(...(data ?? []));
+      if ((data ?? []).length < 1000) break;
+    }
 
     const inUse = new Set<string>();
-    for (const p of profs ?? []) {
+    for (const p of profs) {
       const u = (p as any).avatar_url as string | null;
       if (!u) continue;
       const i = u.indexOf(marker);
