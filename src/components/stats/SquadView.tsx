@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
-import { ArrowLeftRight, Check, Crown } from "lucide-react";
+import { ArrowLeftRight, Check, Crown, Eye, EyeOff, SlidersHorizontal } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import {
@@ -20,6 +21,9 @@ type Props = {
   onSelect: (ids: string[]) => void;
   /** Widen the filters to all time and every mode; omitted when already widest. */
   onShowAll?: () => void;
+  /** Teammate ids the user has hidden from Squad. Hidden people count as randoms. */
+  hidden?: string[];
+  onHiddenChange?: (ids: string[]) => void;
 };
 
 const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = [
@@ -31,10 +35,24 @@ const H2H: Array<{ key: StatKey | "mvpRate"; label: string; digits: number }> = 
   { key: "mvpRate", label: "MVP", digits: 0 },
 ];
 
-export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll }: Props) {
+export default function SquadView({ rows, everyRows, friends, selected, onSelect, onShowAll, hidden = [], onHiddenChange }: Props) {
+  const [managing, setManaging] = useState(false);
   // People you've teamed with (friends, plus regulars who aren't friends yet),
   // found from every game so nobody vanishes just because of the filters.
-  const people = useMemo(() => teammates(everyRows, friends), [everyRows, friends]);
+  const everyone = useMemo(() => teammates(everyRows, friends), [everyRows, friends]);
+  const people = useMemo(() => everyone.filter((p) => !hidden.includes(p.id)), [everyone, hidden]);
+  const manage = onHiddenChange ? (
+    <ManageSheet
+      open={managing}
+      onOpenChange={setManaging}
+      people={everyone}
+      hidden={hidden}
+      onChange={(ids) => {
+        onHiddenChange(ids);
+        if (selected.some((id) => ids.includes(id))) onSelect(selected.filter((id) => !ids.includes(id)));
+      }}
+    />
+  ) : null;
   const together = useMemo(() => {
     const out: Record<string, { games: number; wins: number }> = {};
     for (const f of people) {
@@ -54,6 +72,15 @@ export default function SquadView({ rows, everyRows, friends, selected, onSelect
   };
 
   if (!people.length) {
+    if (everyone.length) {
+      return (
+        <Panel className="space-y-3 py-8 text-center text-sm text-muted-foreground">
+          <p>You've hidden everyone you play with.</p>
+          <button onClick={() => setManaging(true)} className="text-primary">Manage squad</button>
+          {manage}
+        </Panel>
+      );
+    }
     return (
       <Panel className="py-8 text-center text-sm text-muted-foreground">
         {friends.length
@@ -69,6 +96,15 @@ export default function SquadView({ rows, everyRows, friends, selected, onSelect
     <div className="space-y-5">
       <div className="space-y-1.5">
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {onHiddenChange && (
+            <button
+              onClick={() => setManaging(true)}
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
+              aria-label="Manage who appears in Squad"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+          )}
           {ordered.map((f) => {
             const i = selected.indexOf(f.id);
             const on = i >= 0;
@@ -89,8 +125,12 @@ export default function SquadView({ rows, everyRows, friends, selected, onSelect
             );
           })}
         </div>
-        <p className="text-2xs text-muted-foreground">Pick one teammate for duo stats, or two for your trio.</p>
+        <p className="text-2xs text-muted-foreground">
+          Pick one teammate for duo stats, or two for your trio.
+          {hidden.length > 0 && <> {hidden.length} hidden.</>}
+        </p>
       </div>
+      {manage}
 
       {members.length === 0 ? (
         <BestTeammates rows={rows} people={ordered} together={together} onPick={(id) => onSelect([id])} onShowAll={onShowAll} />
@@ -150,6 +190,46 @@ function BestTeammates({ rows, people, together, onPick, onShowAll }: {
         )}
       </Panel>
     </Section>
+  );
+}
+
+function ManageSheet({ open, onOpenChange, people, hidden, onChange }: {
+  open: boolean; onOpenChange: (o: boolean) => void; people: Teammate[]; hidden: string[]; onChange: (ids: string[]) => void;
+}) {
+  const shown = people.filter((p) => !hidden.includes(p.id));
+  const off = people.filter((p) => hidden.includes(p.id));
+  const row = (p: Teammate, isHidden: boolean) => (
+    <div key={p.id} className="flex items-center gap-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className={cn("truncate text-sm", isHidden && "text-muted-foreground")}>{p.label}</div>
+        <div className="text-2xs text-subtle">{p.games} {p.games === 1 ? "game" : "games"} together · {p.isFriend ? "friend" : "regular"}</div>
+      </div>
+      <button
+        onClick={() => onChange(isHidden ? hidden.filter((id) => id !== p.id) : [...hidden, p.id])}
+        className="flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs text-muted-foreground hover:text-foreground"
+      >
+        {isHidden ? <><Eye className="h-3.5 w-3.5" aria-hidden /> Show</> : <><EyeOff className="h-3.5 w-3.5" aria-hidden /> Hide</>}
+      </button>
+    </div>
+  );
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom">
+        <SheetHeader>
+          <SheetTitle>Manage squad</SheetTitle>
+          <SheetDescription>Hidden people count as randoms in your stats. Bring them back any time.</SheetDescription>
+        </SheetHeader>
+        <div className="mt-3 divide-y divide-border overflow-y-auto">
+          {shown.map((p) => row(p, false))}
+        </div>
+        {off.length > 0 && (
+          <>
+            <div className="mt-4 text-xs text-muted-foreground">Hidden</div>
+            <div className="divide-y divide-border">{off.map((p) => row(p, true))}</div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }
 

@@ -53,6 +53,20 @@ const Stats = () => {
   const [playlist, setPlaylist] = useState<Playlist>("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // Teammates hidden from Squad live in the auth user's metadata so the choice
+  // follows the account across devices without a schema change.
+  const [hiddenTeammates, setHiddenTeammates] = useState<string[] | null>(null);
+  const hidden = hiddenTeammates ?? ((user?.user_metadata?.hidden_teammates as string[] | undefined) ?? []);
+  const saveHidden = async (ids: string[]) => {
+    const before = hidden;
+    setHiddenTeammates(ids);
+    const { error } = await supabase.auth.updateUser({ data: { hidden_teammates: ids } });
+    if (error) {
+      setHiddenTeammates(before);
+      toast({ title: "Couldn't save that change", description: error.message, variant: "destructive" });
+    }
+  };
+
   const tab = (searchParams.get("tab") as Tab) || (searchParams.get("friend") ? "squad" : "me");
   const squad = useMemo(() => (searchParams.get("friend") ?? "").split(",").filter(Boolean).slice(0, 2), [searchParams]);
   const setParams = (next: { tab?: Tab; friend?: string[] }) => {
@@ -196,6 +210,8 @@ const Stats = () => {
           selected={squad}
           onSelect={(ids) => setParams({ friend: ids })}
           onShowAll={range === "all" && playlist === "any" ? undefined : () => { setRange("all"); setPlaylist("any"); }}
+          hidden={hidden}
+          onHiddenChange={saveHidden}
         />
       )}
       {tab === "records" && <RecordsView rows={rows} />}

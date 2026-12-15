@@ -39,6 +39,13 @@ describe("Stats views", () => {
     expect(screen.getByText(/You \+ Rio/)).toBeInTheDocument();
   });
 
+  it("Squad leaves out hidden teammates", () => {
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} hidden={["u-kai"]} onHiddenChange={() => {}} />);
+    expect(screen.queryByText(/You \+ Kai/)).not.toBeInTheDocument();
+    expect(screen.getByText(/You \+ Rio/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage who appears in Squad" })).toBeInTheDocument();
+  });
+
   it("Squad says when the filters hide teammates", () => {
     render(<SquadView rows={rows.slice(-3)} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} onShowAll={() => {}} />);
     expect(screen.getByText(/outside these filters/)).toBeInTheDocument();
