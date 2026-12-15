@@ -11,8 +11,8 @@ vi.mock("@/lib/appConfig", () => ({ screenshotsEnabled: async () => false }));
 
 // Stands in for taking a photo: one button per scoreboard the parser could return.
 const board = (mode: string, result: string) => ({
-  game_mode: mode, game_type: "competitive", result,
-  players: ["Jon", "Kai", "Opp1", "Opp2"].map((name, i) => ({ name, team: i < 2 ? "blue" : "orange", score: 300, goals: 1, assists: 0, saves: 1, shots: 2, is_mvp: false })),
+  game_mode: mode, game_type: "competitive", result, new_rank_tier: "diamond_2", new_rank_division: "III",
+  players: ["Jon", "Kai", "Opp1", "Opp2"].map((name, i) => ({ rank_tier: i === 2 ? "plat_3" : "diamond_1", rank_division: "I", name, team: i < 2 ? "blue" : "orange", score: 300, goals: 1, assists: 0, saves: 1, shots: 2, is_mvp: false })),
 });
 vi.mock("@/components/game/ScoreboardUploader", () => ({
   default: ({ onParsed }: { onParsed: (d: unknown, f: File) => void }) => (
@@ -24,7 +24,7 @@ vi.mock("@/components/game/ScoreboardUploader", () => ({
   ),
 }));
 
-import { db, resetDb } from "@/test/fakeSupabase";
+import { db, flags, resetDb } from "@/test/fakeSupabase";
 import LogGame from "./LogGame";
 import StartTournamentSheet from "@/components/tournament/StartTournamentSheet";
 
@@ -94,6 +94,30 @@ describe("logging games in a tournament", () => {
     expect(db.games[0]).toMatchObject({ game_type: "competitive", tournament_type: null });
     expect(db.tournament_games).toHaveLength(0);
     expect(run().current_round).toBe("round_1");
+  });
+});
+
+describe("saving a ranked photo", () => {
+  const save = async () => {
+    db.tournaments[0].status = "completed";
+    render(<MemoryRouter><LogGame /></MemoryRouter>);
+    await click("photo 2v2 win");
+    await click("Save game");
+  };
+
+  it("saves ranks the reader wrote its own way, and yours from the Current Tier text", async () => {
+    await save();
+    await waitFor(() => expect(db.game_players).toHaveLength(4));
+    expect(db.game_players.map((p) => [p.player_name, p.rank_tier, p.rank_division])).toEqual([
+      ["Jon", "diamond_2", "III"], ["Kai", "diamond_1", "I"], ["Opp1", "platinum_3", "I"], ["Opp2", "diamond_1", "I"],
+    ]);
+  });
+
+  it("leaves nothing behind when the players can't be saved", async () => {
+    flags.failInsertInto = "game_players";
+    await save();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save game" })).toBeEnabled());
+    expect(db.games).toHaveLength(0);
   });
 });
 

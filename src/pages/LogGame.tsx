@@ -29,6 +29,7 @@ import type { LinkGameResult, RoundKey } from "@/hooks/useTournamentSession";
 import type { RoundResult } from "@/components/tournament/BracketTree";
 import type { Database } from "@/integrations/supabase/types";
 import { STANDARD_MODES } from "@/lib/gameModes";
+import { parseRank } from "@/lib/parsedRank";
 import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
 import { compressImageForStorage } from "@/lib/imageCompress";
 import { screenshotsEnabled } from "@/lib/appConfig";
@@ -302,7 +303,11 @@ const LogGame = () => {
     photoGameType.current = data.game_type;
     setNotTournamentGame(otherMode);
     if (!isTournamentActive || otherMode) setGameType(data.game_type);
-    setPlayers(data.players.map((p) => ({ ...p, damage: (p as any).damage ?? 0 })));
+    setPlayers(data.players.map((p) => ({
+      ...p,
+      damage: (p as any).damage ?? 0,
+      ...(parseRank(p.rank_tier, p.rank_division) ?? { rank_tier: null, rank_division: null }),
+    })));
     setImageFile(file);
     setWasPhotoParsed(true);
     // Default played_at to "now" each time a fresh photo is parsed — the user
@@ -334,14 +339,7 @@ const LogGame = () => {
 
     // Store the rank Gemini read from the "CURRENT TIER" label on the scoreboard.
     // The compareRanks effect will compare this against the stored rank to set divisionChange.
-    if (data.new_rank_tier) {
-      setParsedNewRank({
-        rank_tier: data.new_rank_tier as RankTier,
-        rank_division: (data.new_rank_division as RankDivision) ?? null,
-      });
-    } else {
-      setParsedNewRank(null);
-    }
+    setParsedNewRank(parseRank(data.new_rank_tier, data.new_rank_division));
 
     // Extract user's MMR from their player row
     const userPlayer = rlName
@@ -454,6 +452,8 @@ const LogGame = () => {
     }
 
     setSaving(true);
+    // Set while a game row exists without its players, so a failure can undo it.
+    let unfinishedGameId: string | null = null;
     try {
       // ── Duplicate detection ────────────────────────────────────────────────
       // Look for a game with the same mode/type logged by any of our linked
@@ -568,24 +568,7 @@ const LogGame = () => {
         .single();
 
       if (gameErr) throw gameErr;
-
-      // If the user chose "Use my version", mark the old conflicting game as duplicate of ours
-      if (overridingConflictId) {
-        await supabase
-          .from("games")
-          .update({ result: "duplicate" })
-          .eq("id", overridingConflictId);
-
-        // If the old game was linked to a tournament, re-point the
-        // tournament_games row at the new canonical game so the bracket
-        // and team stats reflect the corrected version.
-        await supabase
-          .from("tournament_games")
-          .update({ game_id: game.id })
-          .eq("game_id", overridingConflictId);
-
-        setConflictGame(null);
-      }
+      unfinishedGameId = game.id;
 
       // Look up connected users for auto-approval
       const { data: friends } = await supabase
@@ -614,6 +597,7 @@ const LogGame = () => {
       );
 
       const isDropshot = gameMode === "dropshot_3v3";
+      const ranked = gameType === "competitive" && STANDARD_MODES.includes(gameMode as any);
 
       // Insert game players
       const gamePlayers = players.map((p) => {
@@ -625,6 +609,10 @@ const LogGame = () => {
         const isCurrentUser  = matchedUserId === user.id;
         const isFriend       = matchedUserId ? friendAutoApprove.has(matchedUserId) : false;
         const friendApproves = matchedUserId ? (friendAutoApprove.get(matchedUserId) ?? true) : false;
+
+        // For your own row, the large CURRENT TIER text beats the tiny badge: the
+        // database sets your rank from this row.
+        const rank = isMeRow && ranked && parsedNewRank ? parsedNewRank : p;
 
         return {
           game_id:            game.id,
@@ -640,8 +628,8 @@ const LogGame = () => {
           contribution_score: contributionMap.get(norm(p.name)) ?? 1,
           mmr:                p.mmr ?? null,
           mmr_change:         p.mmr_change ?? null,
-          rank_tier:          (p.rank_tier as RankTier | null) ?? null,
-          rank_division:      (p.rank_division as RankDivision | null) ?? null,
+          rank_tier:          (rank.rank_tier as RankTier | null) ?? null,
+          rank_division:      (rank.rank_division as RankDivision | null) ?? null,
           user_id:            matchedUserId || null,
           submitted_by:       user.id,
           submission_status:  (isCurrentUser || (isFriend && friendApproves)
@@ -655,6 +643,25 @@ const LogGame = () => {
         .insert(gamePlayers);
 
       if (playersErr) throw playersErr;
+      unfinishedGameId = null;
+
+      // If the user chose "Use my version", mark the old conflicting game as duplicate of ours
+      if (overridingConflictId) {
+        await supabase
+          .from("games")
+          .update({ result: "duplicate" })
+          .eq("id", overridingConflictId);
+
+        // If the old game was linked to a tournament, re-point the
+        // tournament_games row at the new canonical game so the bracket
+        // and team stats reflect the corrected version.
+        await supabase
+          .from("tournament_games")
+          .update({ game_id: game.id })
+          .eq("game_id", overridingConflictId);
+
+        setConflictGame(null);
+      }
 
       // ── Notify linked teammates that a game was shared with them ──────────
       // Pending users (not auto-approved) need the in-app Accept/Reject UI;
@@ -759,6 +766,8 @@ const LogGame = () => {
       setStep("done");
       window.scrollTo(0, 0);
     } catch (err: any) {
+      // Otherwise every retry leaves another empty game in your record.
+      if (unfinishedGameId) await supabase.from("games").delete().eq("id", unfinishedGameId);
       toast({
         title: "Failed to save game",
         description: err.message,

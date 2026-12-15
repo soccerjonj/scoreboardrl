@@ -3,13 +3,14 @@ type Rec = Record<string, unknown>;
 type Result = { data: unknown; error: Error | null };
 
 export const db: Record<string, Rec[]> = {};
-export const flags = { offline: false, blockUpdates: false };
+export const flags = { offline: false, blockUpdates: false, failInsertInto: "" };
 let nextId = 1;
 
 /** Empties the database. Fill in `db` afterwards. */
 export function resetDb() {
   for (const k of Object.keys(db)) delete db[k];
   flags.offline = flags.blockUpdates = false;
+  flags.failInsertInto = "";
 }
 
 const get = (r: Rec, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Rec)?.[k], r);
@@ -27,6 +28,7 @@ function from(table: string) {
     const all = (db[table] ??= []);
     const matches = (r: Rec) => filters.every((f) => f(r));
     let rows: Rec[];
+    if (op === "insert" && flags.failInsertInto === table) return { data: null, error: new Error("insert refused") };
     if (op === "insert") {
       rows = [values].flat().map((v) => ({ id: `${table}-${nextId++}`, created_at: new Date().toISOString(), ...(table === "tournaments" ? { status: "active", outcome: null, current_round: "round_1" } : {}), ...v }));
       all.push(...rows);
