@@ -5,6 +5,7 @@ import {
   averagesByMode, groupSessions, personalBestIds, viewGame,
   type GGame, type GPlayer, type StatAverages,
 } from "@/lib/gameView";
+import { seasonAt, type Season } from "@/lib/seasons";
 import GameRow from "./GameRow";
 import GameSheet from "./GameSheet";
 
@@ -28,11 +29,17 @@ type Props = {
   /** Open this game's sheet once it's in the list (deep links from notifications). */
   openGameId?: string | null;
   empty?: React.ReactNode;
+  /** Given seasons (newest first), put a heading where each one begins. */
+  seasons?: Season[];
 };
+
+/** The season a session was played in, from its newest game. */
+const seasonName = (seasons: Season[], s: { games: GGame[] }) =>
+  seasonAt(seasons, s.games[0].played_at)?.name ?? "Earlier seasons";
 
 export default function GameList({
   games, subject, subjectLabel, limit, grouped = true, colorOf, history, averages, readOnly, rlName,
-  onGameChange, onGameRemoved, openGameId, empty,
+  onGameChange, onGameRemoved, openGameId, empty, seasons,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const shown = useMemo(() => (limit ? games.slice(0, limit) : games), [games, limit]);
@@ -75,8 +82,13 @@ export default function GameList({
     <>
       {sessions ? (
         <div className="space-y-4">
-          {sessions.map((s) => (
+          {sessions.map((s, i) => {
+            const season = seasons && seasonName(seasons, s);
+            return (
             <div key={s.key} className="space-y-1">
+              {season && season !== (i > 0 ? seasonName(seasons, sessions[i - 1]) : null) && (
+                <h2 className={cn("border-b border-border px-0.5 pb-2 mb-3 text-base font-semibold", i > 0 && "pt-4")}>{season}</h2>
+              )}
               <div className="flex items-baseline justify-between px-0.5 pb-0.5">
                 <span className="text-sm font-medium">{s.label}</span>
                 <span className="text-2xs text-muted-foreground">
@@ -88,7 +100,8 @@ export default function GameList({
               </div>
               {s.visible.map(row)}
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-1">{shown.map(row)}</div>

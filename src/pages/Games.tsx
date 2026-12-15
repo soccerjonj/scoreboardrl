@@ -11,6 +11,7 @@ import { fetchUserGames } from "@/lib/fetchGames";
 import { buildTarget } from "@/lib/playerMatch";
 import { isStandardGame } from "@/lib/gameModes";
 import type { GGame } from "@/lib/gameView";
+import { seasonAt, useSeasons } from "@/lib/seasons";
 
 type Result = "all" | "win" | "loss";
 type Mode = "all" | "1v1" | "2v2" | "3v3" | "other";
@@ -27,6 +28,9 @@ export default function Games() {
   const [rlName, setRlName] = useState<string | null>(null);
   const [result, setResult] = useState<Result>("all");
   const [mode, setMode] = useState<Mode>("all");
+  /** Season number, 0 for games older than any we know, or every season. */
+  const [season, setSeason] = useState<number | "all">("all");
+  const { seasons } = useSeasons();
   const [limit, setLimit] = useState(PAGE);
 
   useEffect(() => {
@@ -56,12 +60,18 @@ export default function Games() {
   const subject = useMemo(() => buildTarget(user?.id, [rlName]), [user?.id, rlName]);
   const filtered = useMemo(() => games.filter((g) => {
     if (result !== "all" && g.result !== result) return false;
+    if (season !== "all" && (seasonAt(seasons, g.played_at)?.number ?? 0) !== season) return false;
     if (mode === "all") return true;
     if (mode === "other") return !isStandardGame(g);
     return g.game_mode === mode && isStandardGame(g);
-  }), [games, result, mode]);
+  }), [games, result, mode, season, seasons]);
+  // Only offer seasons there are games in, newest first.
+  const played = useMemo(
+    () => [...new Set(games.map((g) => seasonAt(seasons, g.played_at)?.number ?? 0))].sort((a, b) => b - a),
+    [games, seasons]
+  );
 
-  useEffect(() => setLimit(PAGE), [result, mode]);
+  useEffect(() => setLimit(PAGE), [result, mode, season]);
 
   if (authLoading || loading) return <PageSkeleton />;
 
@@ -79,6 +89,16 @@ export default function Games() {
         <h1 className="text-xl font-semibold">Games</h1>
         <span className="ml-auto font-mono text-xs text-muted-foreground">{filtered.length}</span>
       </div>
+
+      {played.length > 1 && (
+        <div role="group" aria-label="Season" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(["all", ...played] as const).map((n) => (
+            <button key={n} onClick={() => setSeason(n)} aria-pressed={season === n} className={chip(season === n)}>
+              {n === "all" ? "All seasons" : n === 0 ? "Earlier" : `Season ${n}`}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["all", "win", "loss"] as const).map((r) => (
@@ -99,6 +119,7 @@ export default function Games() {
         history={games}
         subject={subject}
         limit={limit}
+        seasons={seasons}
         colorOf={(p) => (p.user_id && friendIds.has(p.user_id) ? "hsl(var(--tier-platinum))" : null)}
         rlName={rlName}
         openGameId={searchParams.get("game")}

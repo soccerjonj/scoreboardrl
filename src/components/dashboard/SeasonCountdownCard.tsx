@@ -1,34 +1,19 @@
-import { useEffect, useState } from "react";
 import { CalendarClock } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
-
-type CurrentSeason = { name: string; ends_at: string | null };
+import { useSeasons } from "@/lib/seasons";
 
 const DAY_MS = 86_400_000;
 
 /**
  * Compact strip showing how long the current competitive season has left.
- * Reads the seasons row with is_current = true (same source as the Leaderboard
- * "ending soon" banner and the Stats "This Season" window). Renders nothing
- * until an end date is set or once the season has elapsed (rollover pending).
+ * Renders nothing until an end date is set or once the season has elapsed.
  */
 export default function SeasonCountdownCard() {
-  const [season, setSeason] = useState<CurrentSeason | null>(null);
+  const { current: season } = useSeasons();
+  if (!season?.endsAt) return null;
 
-  useEffect(() => {
-    supabase
-      .from("seasons")
-      .select("name, ends_at")
-      .eq("is_current", true)
-      .single()
-      .then(({ data }) => { if (data) setSeason(data as CurrentSeason); });
-  }, []);
-
-  if (!season?.ends_at) return null;
-
-  const endsAt = new Date(season.ends_at);
+  const endsAt = new Date(season.endsAt);
   const msLeft = endsAt.getTime() - Date.now();
   if (msLeft <= 0) return null;
 

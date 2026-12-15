@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useSeasons } from "@/lib/seasons";
 import { getLeaderboardCached } from "@/lib/leaderboardCache";
 import { Loader2, Trophy, Medal, Camera, Target, Shield, Star, Globe, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -51,23 +51,13 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
   const [scope,  setScope]  = useState<Scope>("global");
   const [entries, setEntries] = useState<LeaderEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentSeason, setCurrentSeason] = useState<{ name: string; ends_at: string | null } | null>(null);
+  const { current: currentSeason } = useSeasons();
 
   const hasFriends = friendUserIds.length > 0;
 
   // Sticky "you" anchor
   const userRowRef = useRef<HTMLAnchorElement>(null);
   const [isUserRowVisible, setIsUserRowVisible] = useState(true);
-
-  // One-time fetch of the current season metadata
-  useEffect(() => {
-    supabase
-      .from("seasons")
-      .select("name, ends_at")
-      .eq("is_current", true)
-      .single()
-      .then(({ data }) => { if (data) setCurrentSeason(data); });
-  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -87,7 +77,7 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
 
   const activeStat = STATS.find((s) => s.value === stat)!;
 
-  // Dynamic season label — falls back to "This Season" while loading
+  // "Season 25" rather than "This Season"
   const seasonLabel = currentSeason?.name ?? "This Season";
 
   // Friends scope: filter to current user + friends, re-rank within that group,
@@ -119,8 +109,8 @@ const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
 
   // "Ending soon" banner: only fires when ends_at is explicitly set AND within 14 days
   const showEndingSoon = (() => {
-    if (!currentSeason?.ends_at) return false;
-    const days = (new Date(currentSeason.ends_at).getTime() - Date.now()) / 86_400_000;
+    if (!currentSeason?.endsAt) return false;
+    const days = (currentSeason.endsAt - Date.now()) / 86_400_000;
     return days > 0 && days <= 14;
   })();
 

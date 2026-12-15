@@ -6,6 +6,7 @@ import type { GGame } from "@/lib/gameView";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-me" }, loading: false }) }));
 import GameList from "./GameList";
+import { mergeSeasons } from "@/lib/seasons";
 
 const pl = (id: string, name: string, team: string, uid: string | null, goals: number) => ({
   id, user_id: uid, player_name: name, team, score: goals * 200 + 100, goals, assists: 1, saves: 2, shots: 3, is_mvp: goals > 1, contribution_score: 0.6,
@@ -41,5 +42,11 @@ describe("GameList", () => {
     setup({ openGameId: "b", readOnly: true });
     expect(screen.queryByRole("button", { name: "Delete game" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+  });
+
+  it("puts a heading where each season begins", () => {
+    const across = [game("a", "2026-12-15T20:00:00Z"), game("b", "2026-12-13T20:00:00Z"), game("c", "2026-12-01T20:00:00Z"), game("d", "2026-01-01T20:00:00Z")];
+    setup({ games: across, seasons: mergeSeasons([]) });
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Season 25", "Season 24", "Earlier seasons"]);
   });
 });

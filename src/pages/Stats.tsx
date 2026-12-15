@@ -13,12 +13,14 @@ import { buildTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { toRows, type EGame } from "@/lib/statsEngine";
 import { fetchUserGames } from "@/lib/fetchGames";
 import type { GGame } from "@/lib/gameView";
+import { inSeason, seasonAt, useSeasons } from "@/lib/seasons";
 import MeView from "@/components/stats/MeView";
 import SquadView, { type SquadFriend } from "@/components/stats/SquadView";
 import RecordsView from "@/components/stats/RecordsView";
 
 type Tab = "me" | "squad" | "records";
-type Range = "season" | "30d" | "7d" | "all";
+/** "season" is the current one; "s24" is a past one. */
+type Range = "season" | "30d" | "7d" | "all" | `s${number}`;
 type Playlist = "all" | "1v1" | "2v2" | "3v3" | "other" | "any";
 
 type GameRow = EGame & { game_type: string; tournament_type: string | null };
@@ -54,7 +56,7 @@ const Stats = () => {
   const [games, setGames] = useState<GameRow[]>([]);
   const [friends, setFriends] = useState<FriendProfile[]>([]);
   const [rlName, setRlName] = useState<string | null>(null);
-  const [season, setSeason] = useState<{ name: string; startsAt: string } | null>(null);
+  const { seasons, current: season } = useSeasons();
   // null = not chosen yet: "season" once it has enough games, otherwise all time
   // (a season that started this week would leave every chart empty).
   const [pickedRange, setRange] = useState<Range | null>(null);
@@ -90,11 +92,6 @@ const Stats = () => {
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [user, authLoading, navigate]);
-
-  useEffect(() => {
-    supabase.from("seasons").select("name, starts_at").eq("is_current", true).single()
-      .then(({ data }) => { if (data) setSeason({ name: data.name, startsAt: data.starts_at }); });
-  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -136,13 +133,21 @@ const Stats = () => {
   const playlistGames = useMemo(() => games.filter((g) => inPlaylist(g, playlist)), [games, playlist]);
   const allRows = useMemo(() => toRows(playlistGames, me), [playlistGames, me]);
   const everyRows = useMemo(() => toRows(games, me), [games, me]);
-  const seasonStart = season ? new Date(season.startsAt).getTime() : 0;
+  const seasonStart = season?.startsAt ?? 0;
+  // Past seasons with games in them, newest first.
+  const pastSeasons = useMemo(() => {
+    const played = new Set(everyRows.map((r) => seasonAt(seasons, r.at)?.number));
+    return seasons.filter((s) => s.number !== season?.number && played.has(s.number));
+  }, [everyRows, seasons, season?.number]);
   const range: Range = pickedRange ?? (allRows.filter((r) => r.at >= seasonStart).length >= 15 ? "season" : "all");
-  const from = useMemo(() => {
+  const pastSeason = pastSeasons.find((s) => `s${s.number}` === range);
+  const inRange = useMemo(() => {
+    if (pastSeason) return (at: number) => inSeason(pastSeason, at);
     const now = Date.now();
-    return range === "7d" ? now - 7 * 864e5 : range === "30d" ? now - 30 * 864e5 : range === "season" ? seasonStart : 0;
-  }, [range, seasonStart]);
-  const rows = useMemo(() => allRows.filter((r) => r.at >= from), [allRows, from]);
+    const from = range === "7d" ? now - 7 * 864e5 : range === "30d" ? now - 30 * 864e5 : range === "season" ? seasonStart : 0;
+    return (at: number) => at >= from;
+  }, [range, seasonStart, pastSeason]);
+  const rows = useMemo(() => allRows.filter((r) => inRange(r.at)), [allRows, inRange]);
 
   // A teammate's own games, for "their stats without you". Only fetched when
   // that view is opened, once per person, and filtered like the user's.
@@ -154,12 +159,12 @@ const Stats = () => {
     if (!cache.has(id)) cache.set(id, fetchUserGames<GameRow & GGame>(id, 300));
     try {
       const theirs = await cache.get(id)!;
-      return toRows(theirs.filter((g) => inPlaylist(g, playlist)), target).filter((r) => r.at >= from);
+      return toRows(theirs.filter((g) => inPlaylist(g, playlist)), target).filter((r) => inRange(r.at));
     } catch (err) {
       cache.delete(id);
       throw err;
     }
-  }, [playlist, from]);
+  }, [playlist, inRange]);
 
   // Legacy deep links into the old Stats > Tournaments tab.
   if (searchParams.get("view") === "tournaments") {
@@ -169,7 +174,7 @@ const Stats = () => {
   if (authLoading || loading) return <PageSkeleton />;
   if (!user) return null;
 
-  const rangeLabel = range === "season" ? (season?.name ?? "Season") : range === "all" ? "All time" : range.toUpperCase();
+  const rangeLabel = pastSeason ? pastSeason.name : range === "season" ? (season?.name ?? "Season") : range === "all" ? "All time" : range.toUpperCase();
   const playlistLabel = PLAYLISTS.find((p) => p.v === playlist)!.label;
 
   return (
@@ -211,7 +216,7 @@ const Stats = () => {
         <span className="font-mono text-foreground">{rows.length}</span> games · {rangeLabel} · {playlistLabel}
       </p>
 
-      {tab === "me" && <MeView rows={rows} allRows={allRows} compareDays={range === "7d" ? 7 : 30} />}
+      {tab === "me" && <MeView rows={rows} allRows={pastSeason ? [] : allRows} compareDays={range === "7d" ? 7 : 30} />}
       {tab === "squad" && (
         <SquadView
           rows={rows}
@@ -242,6 +247,7 @@ const Stats = () => {
               { v: "30d", label: "30 days" },
               { v: "7d", label: "7 days" },
               { v: "all", label: "All time" },
+              ...pastSeasons.map((s) => ({ v: `s${s.number}`, label: s.name })),
             ]} />
             <FilterGroup label="Playlist" value={playlist} onChange={(v) => setPlaylist(v as Playlist)} options={PLAYLISTS} />
             <button onClick={() => setFiltersOpen(false)} className="h-12 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">

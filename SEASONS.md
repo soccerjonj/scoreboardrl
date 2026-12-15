@@ -1,53 +1,35 @@
 # Season Management
 
-ScoreboardRL tracks Rocket League competitive seasons. Season data lives in the `public.seasons` table in Supabase and drives the leaderboard and stats page time filters — no code deployment is required when a season changes.
+A game belongs to a season by when it was played, and the current season is the latest one that has started. Nothing has to be switched over by hand.
 
----
+Season dates come from two places:
 
-## Current season
+- `src/lib/seasons.ts`: the dates known when the app was built.
+- The `public.seasons` table in Supabase: adds to those and wins over them. The leaderboard's season window reads only this table, so keep it up to date.
 
-| # | Name | Starts | Ends |
-|---|------|--------|------|
-| 22 | Season 22 | March 11, 2026 | TBD |
+They drive the leaderboard, the Stats time range, the season filter and headings on Games, and the countdown on Home.
 
----
+| # | Starts (UTC) | Ends (UTC) |
+|---|------|------|
+| 22 | 2026-03-11 17:00 | 2026-06-10 17:00 |
+| 23 | 2026-06-10 17:00 | 2026-09-23 16:00 |
+| 24 | 2026-09-23 16:00 | 2026-12-14 17:00 |
+| 25 | 2026-12-14 17:00 | not announced |
 
-## Setting the end date (once Psyonix announces it)
+## When the next season is announced
 
-Run this in the **Supabase SQL Editor** (no deployment needed):
-
-```sql
-UPDATE public.seasons
-  SET ends_at = '2026-06-18 17:00:00+00'   -- ← replace with actual announced date
-WHERE is_current = true;
-```
-
-Within 14 days of that date, a yellow "Season ending soon" banner will appear automatically on the leaderboard for all users.
-
----
-
-## Season rollover (when a new season starts)
-
-Run both statements together in the **Supabase SQL Editor**:
+Run this in the **Supabase SQL Editor**. It can be done ahead of time, and no deployment is needed. The app moves over by itself at `starts_at`.
 
 ```sql
--- 1. Close out the current season
-UPDATE public.seasons
-  SET is_current = false,
-      ends_at    = now()     -- set exact end if not already set
-WHERE is_current = true;
+UPDATE public.seasons SET ends_at = '2027-03-18 16:00:00+00' WHERE number = 25;  -- use the announced time
 
--- 2. Insert the new season (update number, name, and starts_at)
-INSERT INTO public.seasons (number, name, starts_at, ends_at, is_current)
-VALUES (23, 'Season 23', now(), NULL, true);
+INSERT INTO public.seasons (number, name, starts_at)
+VALUES (26, 'Season 26', '2027-03-18 16:00:00+00');
 ```
 
-That's it. The leaderboard will immediately show "Season 23" as the default window with 0 entries, and the stats page will filter from the new start date forward.
-
----
+Setting `ends_at` turns on the countdown on Home, and the "ending soon" banner on the leaderboard for the last 14 days.
 
 ## Notes
 
-- `ends_at = NULL` means the end date is not yet announced — the "ending soon" banner will **not** appear.
-- Only one row can have `is_current = true` at a time (enforced by a DB partial unique index).
-- Past season rows are kept for historical reference and could power per-season leaderboard comparisons in the future.
+- A season ends when the next one starts, even if its `ends_at` is empty.
+- `is_current` is no longer read by anything. Leave it alone.
