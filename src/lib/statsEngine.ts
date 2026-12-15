@@ -11,6 +11,7 @@
  */
 import { buildTarget, matchesTarget, normalizeName, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { SESSION_GAP_MS } from "@/lib/session";
+import { modeName } from "@/lib/gameView";
 
 export type EPlayer = {
   user_id?: string | null;
@@ -31,6 +32,7 @@ export type EGame = {
   played_at: string;
   game_mode: string;
   game_type?: string | null;
+  tournament_type?: string | null;
   result: string;
   game_players: EPlayer[];
 };
@@ -55,6 +57,20 @@ export type ShareKey = (typeof SHARE_KEYS)[number];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 const rate = (w: number, n: number) => (n ? w / n : 0);
+
+export type Tally = { wins: number; games: number };
+
+/**
+ * How far apart two win rates are, in standard errors (two-proportion z).
+ * Around 2 is unlikely to be luck for a single comparison; picking the biggest
+ * of many needs more.
+ */
+export function gapZ(a: Tally, b: Tally): number {
+  if (!a.games || !b.games) return 0;
+  const p = (a.wins + b.wins) / (a.games + b.games);
+  const se = Math.sqrt(p * (1 - p) * (1 / a.games + 1 / b.games));
+  return se ? (a.wins / a.games - b.wins / b.games) / se : 0;
+}
 
 export const teamSizeOf = (mode: string): number =>
   mode === "1v1" ? 1 : mode.startsWith("2v2") || mode.endsWith("_2v2") ? 2 : mode === "4v4" ? 4 : 3;
@@ -179,8 +195,10 @@ export function histogram(values: number[], bins = 8) {
 
 // ── What wins games ────────────────────────────────────────────────────────
 
-export type Condition = { label: string; wins: number; games: number; winRate: number; lift: number };
+/** `clear` means the gap to your other games is too big to put down to luck. */
+export type Condition = { label: string; wins: number; games: number; winRate: number; clear: boolean };
 
+// MVP isn't here: the game only gives it to the winning team, so it says nothing.
 const CONDITIONS: Array<[string, (r: Row) => boolean]> = [
   ["You score 2+", (r) => r.me.goals >= 2],
   ["You don't score", (r) => r.me.goals === 0],
@@ -189,23 +207,24 @@ const CONDITIONS: Array<[string, (r: Row) => boolean]> = [
   ["You make 3+ saves", (r) => r.me.saves >= 3],
   ["You make no saves", (r) => r.me.saves === 0],
   ["You get 2+ assists", (r) => r.me.assists >= 2],
-  ["You're MVP", (r) => r.me.is_mvp],
   ["You top your team's score", (r) => r.mates.length > 0 && r.mates.every((m) => r.me.score > m.score)],
   ["You're lowest on your team", (r) => r.mates.length > 0 && r.mates.every((m) => r.me.score < m.score)],
 ];
 
-/** Conditions with enough games, sorted by how far they move win rate. */
+/** Conditions with enough games, strongest evidence first. */
 export function winConditions(rows: Row[], minGames = 5, limit = 5): Condition[] {
-  const base = summarize(rows).winRate;
+  const allWins = rows.filter((r) => r.win).length;
   return CONDITIONS.map(([label, test]) => {
     const hit = rows.filter(test);
     const wins = hit.filter((r) => r.win).length;
-    const winRate = rate(wins, hit.length);
-    return { label, wins, games: hit.length, winRate, lift: winRate - base };
+    const others = { wins: allWins - wins, games: rows.length - hit.length };
+    const z = Math.abs(gapZ({ wins, games: hit.length }, others));
+    return { label, wins, games: hit.length, winRate: rate(wins, hit.length), z, clear: z >= 2.5 && hit.length >= 10 && others.games >= 10 };
   })
     .filter((c) => c.games >= minGames && c.games < rows.length)
-    .sort((a, b) => Math.abs(b.lift) - Math.abs(a.lift))
-    .slice(0, limit);
+    .sort((a, b) => b.z - a.z)
+    .slice(0, limit)
+    .map(({ z: _z, ...c }) => c);
 }
 
 export function closeGames(rows: Row[]) {
@@ -216,7 +235,7 @@ export function closeGames(rows: Row[]) {
   };
   const close = bucket((d) => d <= 1);
   const blowout = bucket((d) => d >= 3);
-  const grade = close.games < 5 ? null
+  const grade = close.games < 15 ? null
     : close.winRate >= 0.6 ? "A" : close.winRate >= 0.52 ? "B" : close.winRate >= 0.45 ? "C" : close.winRate >= 0.35 ? "D" : "F";
   return { close, blowout, grade };
 }
@@ -246,17 +265,59 @@ export function heatmap(rows: Row[]) {
   return cells;
 }
 
-/** Win rate by the game's position within its session (1, 2, … cap+). */
-export function bySessionIndex(rows: Row[], cap = 6) {
+/** Time slots whose win rate clearly beats or trails the rest of your games. */
+export function standoutTimes(cells: Tally[][]) {
+  const flat = cells.flatMap((day, d) => day.map((c, b) => ({ ...c, d, b, winRate: rate(c.wins, c.games) })));
+  const total = { wins: sum(flat.map((c) => c.wins)), games: sum(flat.map((c) => c.games)) };
+  // 35 slots are compared at once, so the bar is higher than for one comparison.
+  const rated = flat.filter((c) => c.games >= 8)
+    .map((c) => ({ ...c, z: gapZ(c, { wins: total.wins - c.wins, games: total.games - c.games }) }))
+    .sort((x, y) => y.z - x.z);
+  const top = rated[0], bottom = rated[rated.length - 1];
+  return { best: top?.z >= 2.8 ? top : null, worst: bottom?.z <= -2.8 ? bottom : null };
+}
+
+/**
+ * Win rate by the game's position within its session (1, 2, … cap+). Pass every
+ * game as `all` when `rows` is filtered, so a 2v2 after three 1v1s is game 4.
+ */
+export function bySessionIndex(rows: Row[], cap = 6, all: Row[] = rows): Tally[] {
   const out = Array.from({ length: cap }, () => ({ wins: 0, games: 0 }));
+  const wanted = new Set(rows.map((r) => r.game.id));
   let idx = 0;
-  rows.forEach((r, i) => {
-    idx = i > 0 && r.at - rows[i - 1].at <= SESSION_GAP_MS ? idx + 1 : 0;
+  all.forEach((r, i) => {
+    idx = i > 0 && r.at - all[i - 1].at <= SESSION_GAP_MS ? idx + 1 : 0;
+    if (!wanted.has(r.game.id)) return;
     const slot = out[Math.min(idx, cap - 1)];
     slot.games++;
     if (r.win) slot.wins++;
   });
   return out;
+}
+
+/** Whether win rate really changes from game 5 on. null = too few games to say. */
+export function sessionTrend(slots: Tally[], minGames = 20): { change: number; clear: boolean } | null {
+  const add = (xs: Tally[]) => xs.reduce((a, s) => ({ wins: a.wins + s.wins, games: a.games + s.games }), { wins: 0, games: 0 });
+  const early = add(slots.slice(0, 3)), late = add(slots.slice(4));
+  if (early.games < minGames || late.games < minGames) return null;
+  return { change: rate(late.wins, late.games) - rate(early.wins, early.games), clear: Math.abs(gapZ(late, early)) >= 2 };
+}
+
+// ── MMR ────────────────────────────────────────────────────────────────────
+
+export type MmrTrack = { key: string; mode: string; gameType: string; rows: Row[] };
+
+/** Every playlist has its own MMR, so they're never mixed. Most-played first. */
+export function mmrTracks(rows: Row[]): MmrTrack[] {
+  const tracks = new Map<string, MmrTrack>();
+  for (const r of rows) {
+    if (!r.me.mmr) continue;
+    const gameType = r.game.game_type ?? "competitive";
+    const key = [r.game.game_mode, gameType, r.game.tournament_type ?? ""].join("|");
+    if (!tracks.has(key)) tracks.set(key, { key, mode: r.game.game_mode, gameType, rows: [] });
+    tracks.get(key)!.rows.push(r);
+  }
+  return [...tracks.values()].sort((a, b) => b.rows.length - a.rows.length);
 }
 
 // ── Records ────────────────────────────────────────────────────────────────
@@ -283,7 +344,6 @@ export function records(rows: Row[]): RecordEntry[] {
     sessions[sessions.length - 1].push(r);
   });
   const sessionMmr = sessions.map((s) => sum(s.map((r) => r.me.mmr_change ?? 0)));
-  const mmrs = rows.map((r) => r.me.mmr ?? 0);
   const out: RecordEntry[] = [
     best("Highest score", (r) => r.me.score),
     best("Most goals", (r) => r.me.goals),
@@ -294,7 +354,10 @@ export function records(rows: Row[]): RecordEntry[] {
     { label: "Win streak", ...streak((r) => r.win) },
     { label: "MVP streak", ...streak((r) => r.me.is_mvp) },
     { label: "Best session", value: Math.max(0, ...sessionMmr) },
-    { label: "Peak MMR", value: Math.max(0, ...mmrs) },
+    ...mmrTracks(rows).filter((t) => t.gameType === "competitive").map((t) => ({
+      ...t.rows.map((r) => ({ value: r.me.mmr!, gameId: r.game.id, at: r.at })).reduce((x, y) => (y.value > x.value ? y : x)),
+      label: `Peak ${modeName(t.mode)} MMR`,
+    })),
   ];
   return out.filter((e) => e.value > 0);
 }
@@ -374,8 +437,7 @@ export function lineups(rows: Row[], members: SquadMember[]) {
 }
 
 /** Duo/trio-specific conditions comparing the user with squad members. */
-export function squadConditions(rows: Row[], members: SquadMember[], names: Record<string, string>): Condition[] {
-  const base = rate(rows.filter((r) => r.win).length, rows.length);
+export function squadConditions(rows: Row[], members: SquadMember[], names: Record<string, string>): Array<Omit<Condition, "clear">> {
   const tests: Array<[string, (r: Row) => boolean]> = [];
   for (const m of members) {
     tests.push([`You outscore ${names[m.key]}`, (r) => r.me.score > (memberLine(r, m)?.score ?? 0)]);
@@ -387,8 +449,7 @@ export function squadConditions(rows: Row[], members: SquadMember[], names: Reco
     .map(([label, test]) => {
       const hit = rows.filter(test);
       const wins = hit.filter((r) => r.win).length;
-      const winRate = rate(wins, hit.length);
-      return { label, wins, games: hit.length, winRate, lift: winRate - base };
+      return { label, wins, games: hit.length, winRate: rate(wins, hit.length) };
     })
     .filter((c) => c.games >= 3);
 }

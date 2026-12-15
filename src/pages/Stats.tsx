@@ -216,7 +216,7 @@ const Stats = () => {
         <span className="font-mono text-foreground">{rows.length}</span> games · {rangeLabel} · {playlistLabel}
       </p>
 
-      {tab === "me" && <MeView rows={rows} allRows={pastSeason ? [] : allRows} compareDays={range === "7d" ? 7 : 30} />}
+      {tab === "me" && <MeView rows={rows} allRows={pastSeason ? [] : allRows} compareDays={range === "7d" ? 7 : 30} everyRows={everyRows} />}
       {tab === "squad" && (
         <SquadView
           rows={rows}

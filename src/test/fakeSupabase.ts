@@ -11,6 +11,7 @@ export function resetDb() {
   for (const k of Object.keys(db)) delete db[k];
   flags.offline = flags.blockUpdates = false;
   flags.failInsertInto = "";
+  removedFiles.length = 0;
 }
 
 const get = (r: Rec, path: string) => path.split(".").reduce<unknown>((o, k) => (o as Rec)?.[k], r);
@@ -22,6 +23,7 @@ function from(table: string) {
   let single = false;
   let sort: ((a: Rec, b: Rec) => number) | null = null;
   let max = Infinity;
+  let skip = 0;
 
   const run = (): Result => {
     if (flags.offline) return { data: null, error: new Error("Failed to fetch") };
@@ -33,10 +35,13 @@ function from(table: string) {
       rows = [values].flat().map((v) => ({ id: `${table}-${nextId++}`, created_at: new Date().toISOString(), ...(table === "tournaments" ? { status: "active", outcome: null, current_round: "round_1" } : {}), ...v }));
       all.push(...rows);
     } else if (op === "select") {
-      const view = table === "tournament_participants" ? all.map((r) => ({ ...r, tournaments: db.tournaments?.find((t) => t.id === r.tournament_id) })) : all;
+      const withPlayers = (g?: Rec) => g && { ...g, game_players: g.game_players ?? (db.game_players ?? []).filter((p) => p.game_id === g.id) };
+      const view = table === "games" ? all.map((g) => withPlayers(g) as Rec)
+        : table === "game_players" ? all.map((r) => ({ ...r, games: withPlayers(db.games?.find((g) => g.id === r.game_id)) }))
+        : table === "tournament_participants" ? all.map((r) => ({ ...r, tournaments: db.tournaments?.find((t) => t.id === r.tournament_id) })) : all;
       rows = view.filter(matches);
       if (sort) rows = [...rows].sort(sort);
-      rows = rows.slice(0, max);
+      rows = rows.slice(skip, skip + max);
     } else {
       rows = op === "update" && flags.blockUpdates ? [] : all.filter(matches);
       if (op === "update") rows.forEach((r) => Object.assign(r, values));
@@ -52,10 +57,14 @@ function from(table: string) {
     select: () => q,
     or: () => q,
     order: (c: string, o?: { ascending?: boolean }) => {
+      if (sort) return q; // tie-breakers aren't modelled
+      c = c.replace(/\((.+)\)$/, ".$1");
       sort = (a, b) => String(get(a, c)).localeCompare(String(get(b, c))) * (o?.ascending === false ? -1 : 1);
       return q;
     },
     limit: (n: number) => { max = n; return q; },
+    range: (from: number, to: number) => { skip = from; max = Math.min(to - from + 1, 1000); return q; },
+    neq: (c: string, v: unknown) => { filters.push((r) => get(r, c) !== v); return q; },
     insert: (v: Rec | Rec[]) => { op = "insert"; values = v; return q; },
     update: (v: Rec) => { op = "update"; values = v; return q; },
     delete: () => { op = "delete"; return q; },
@@ -71,4 +80,7 @@ function from(table: string) {
 }
 
 const channel = () => { const c = { on: () => c, subscribe: () => c }; return c; };
-export const supabase = { from, channel, removeChannel: () => {} };
+/** Paths removed from storage. */
+export const removedFiles: string[] = [];
+const storage = { from: () => ({ remove: async (paths: string[]) => { removedFiles.push(...paths); return { data: [], error: null }; } }) };
+export const supabase = { from, channel, removeChannel: () => {}, storage };

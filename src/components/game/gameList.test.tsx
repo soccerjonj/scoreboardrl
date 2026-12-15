@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { buildTarget } from "@/lib/playerMatch";
 import type { GGame } from "@/lib/gameView";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-me" }, loading: false }) }));
+vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/fakeSupabase")).supabase }));
+import { db, removedFiles, resetDb } from "@/test/fakeSupabase";
 import GameList from "./GameList";
 import { mergeSeasons } from "@/lib/seasons";
 
@@ -17,6 +19,7 @@ const game = (id: string, at: string): GGame => ({
 });
 
 describe("GameList", () => {
+  beforeEach(resetDb);
   const games = [game("a", "2026-12-10T20:30:00"), game("b", "2026-12-10T20:20:00"), game("c", "2026-12-10T20:10:00")];
   const setup = (props = {}) => render(
     <MemoryRouter><GameList games={games} subject={buildTarget("u-me", ["Me"])} {...props} /></MemoryRouter>
@@ -48,5 +51,23 @@ describe("GameList", () => {
     const across = [game("a", "2026-12-15T20:00:00Z"), game("b", "2026-12-13T20:00:00Z"), game("c", "2026-12-01T20:00:00Z"), game("d", "2026-01-01T20:00:00Z")];
     setup({ games: across, seasons: mergeSeasons([]) });
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Season 25", "Season 24", "Earlier seasons"]);
+  });
+
+  it("opens a linked game that isn't in the list, even with no games yet", async () => {
+    db.games = [{ ...game("z", "2026-12-11T20:00:00"), created_by: "u-kai" }];
+    setup({ games: [], openGameId: "z", empty: <p>Nothing yet</p> });
+    expect(await screen.findByText("Opp1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete game" })).not.toBeInTheDocument();
+  });
+
+  it("deletes the photo along with the game", async () => {
+    const onGameRemoved = vi.fn();
+    const withPhoto = { ...game("a", "2026-12-10T20:30:00"), screenshot_url: "https://x.supabase.co/storage/v1/object/public/screenshots/u-me/1.jpg" };
+    db.games = [withPhoto as never];
+    setup({ games: [withPhoto], openGameId: "a", onGameRemoved });
+    fireEvent.click(screen.getByRole("button", { name: "Delete game" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Delete$/ }));
+    await waitFor(() => expect(onGameRemoved).toHaveBeenCalledWith("a"));
+    expect(removedFiles).toEqual(["u-me/1.jpg"]);
   });
 });

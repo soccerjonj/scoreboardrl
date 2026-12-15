@@ -4,7 +4,9 @@ import { tierTextClass } from "@/lib/rankColors";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { cleanRlName } from "@/lib/rlName";
+import { fetchUserGames } from "@/lib/fetchGames";
 import { tournamentIdOf } from "@/lib/gameView";
+import { removeUpload } from "@/lib/storage";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -250,25 +252,15 @@ const Profile = () => {
     // Load game stats
     const loadStats = async () => {
       try {
-        const { data: myPlayerRows } = await supabase
-          .from("game_players")
-          .select("game_id, score, goals, assists, saves, shots, is_mvp, contribution_score, mmr")
-          .eq("user_id", user.id);
-
-        if (!myPlayerRows || myPlayerRows.length === 0) {
+        const gamesData = await fetchUserGames(user.id, 2000);
+        const myPlayerRows = gamesData.flatMap((g) => {
+          const row = g.game_players.find((p) => p.user_id === user.id);
+          return row ? [{ ...row, game_id: g.id }] : [];
+        });
+        if (!myPlayerRows.length) {
           setProfileStats(null);
           return;
         }
-
-        const gameIds = myPlayerRows.map((r) => r.game_id);
-
-        const { data: gamesData } = await supabase
-          .from("games")
-          .select("id, result, played_at, game_mode, game_type, tournament_type, tournament_games(tournament_id), game_players(user_id, player_name, score, goals, assists, saves, shots, is_mvp, contribution_score, team)")
-          .in("id", gameIds)
-          .order("played_at", { ascending: false });
-
-        if (!gamesData) return;
 
         // Split into standard vs extra — standard = competitive 1v1/2v2/3v3 + tournament Soccar 2v2/3v3
         const standardGames = gamesData.filter((g) => isStandardGame(g as any));
@@ -283,8 +275,9 @@ const Profile = () => {
         const teammateMap = new Map<string, { name: string; games: number; wins: number }>();
         gamesData.forEach((game) => {
           const isWin = game.result === "win";
-          ((game as any).game_players || []).forEach((p: any) => {
-            if (!p.user_id || p.user_id === user.id) return;
+          const myTeam = game.game_players.find((p) => p.user_id === user.id)?.team;
+          game.game_players.forEach((p) => {
+            if (!p.user_id || p.user_id === user.id || p.team !== myTeam) return;
             const prev = teammateMap.get(p.user_id);
             teammateMap.set(p.user_id, { name: p.player_name, games: (prev?.games ?? 0) + 1, wins: (prev?.wins ?? 0) + (isWin ? 1 : 0) });
           });
@@ -494,11 +487,12 @@ const Profile = () => {
           setChartData({ points: [], activeModes: [] });
         }
 
-        // Best game (highest contribution_score)
-        if (myPlayerRows.length > 0) {
-          const bestRow = myPlayerRows.reduce((best, row) =>
-            safeNum(row.contribution_score) > safeNum(best.contribution_score) ? row : best
-          , myPlayerRows[0]);
+        // Best game: the biggest share of a team's work against an even split.
+        // 1v1 is left out because it's always 100%.
+        const sharedRows = standardRows.filter((r) => modeMap.get(r.game_id) !== "1v1");
+        if (sharedRows.length > 0) {
+          const overEven = (r: (typeof sharedRows)[number]) => safeNum(r.contribution_score) * (modeMap.get(r.game_id) === "2v2" ? 2 : 3);
+          const bestRow = sharedRows.reduce((best, row) => (overEven(row) > overEven(best) ? row : best));
           const bestGameData = gamesData.find((g) => g.id === bestRow.game_id);
           if (bestGameData) {
             const myRow = ((bestGameData as any).game_players ?? []).find((p: any) => p.user_id === user.id);
@@ -569,13 +563,7 @@ const Profile = () => {
       toast({ title: "Avatar updated" });
       // Delete the previous avatar so old ones don't accumulate forever — the
       // prune job only sweeps game screenshots, never avatars. Best-effort.
-      const marker = "/storage/v1/object/public/screenshots/";
-      if (previousUrl && previousUrl.includes(marker)) {
-        const oldPath = previousUrl.slice(previousUrl.indexOf(marker) + marker.length);
-        if (oldPath && oldPath !== path) {
-          supabase.storage.from("screenshots").remove([oldPath]).then(() => {}, () => {});
-        }
-      }
+      if (previousUrl && previousUrl !== urlData.publicUrl) void removeUpload(previousUrl);
     } catch (err: any) {
       toast({ title: "Upload failed", description: err.message, variant: "destructive" });
     } finally {

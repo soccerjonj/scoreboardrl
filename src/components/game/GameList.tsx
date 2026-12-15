@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PlayerMatchTarget } from "@/lib/playerMatch";
 import {
   averagesByMode, groupSessions, personalBestIds, viewGame,
   type GGame, type GPlayer, type StatAverages,
 } from "@/lib/gameView";
+import { fetchGame } from "@/lib/fetchGames";
 import { seasonAt, type Season } from "@/lib/seasons";
 import GameRow from "./GameRow";
 import GameSheet from "./GameSheet";
@@ -42,6 +43,9 @@ export default function GameList({
   onGameChange, onGameRemoved, openGameId, empty, seasons,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
+  /** A linked game that isn't in the list: a tag that hasn't been accepted yet, or an old one. */
+  const [other, setOther] = useState<GGame | null>(null);
+  const linked = useRef<string | null>(null);
   const shown = useMemo(() => (limit ? games.slice(0, limit) : games), [games, limit]);
   const avg = useMemo(() => averages ?? averagesByMode(history ?? games, subject), [averages, history, games, subject]);
   const pbs = useMemo(() => personalBestIds(history ?? games, subject), [history, games, subject]);
@@ -60,12 +64,27 @@ export default function GameList({
   }, [grouped, games, limit, subject]);
 
   useEffect(() => {
-    if (!openGameId) return;
+    if (!openGameId || linked.current === openGameId) return;
+    linked.current = openGameId; // once per link, so later edits don't reopen it
     const i = games.findIndex((g) => g.id === openGameId);
     if (i >= 0) setOpen(i);
-  }, [openGameId, games]);
+    else if (subject.userId) fetchGame(openGameId, subject.userId).then(setOther, () => {});
+  }, [openGameId, games, subject.userId]);
 
-  if (!games.length) return <>{empty ?? null}</>;
+  const otherSheet = (
+    <GameSheet
+      games={other ? [other] : []}
+      index={other ? 0 : null}
+      onIndexChange={(i) => { if (i === null) setOther(null); }}
+      subject={subject}
+      subjectLabel={subjectLabel}
+      averages={avg}
+      readOnly
+      rlName={rlName}
+    />
+  );
+
+  if (!games.length) return <>{empty ?? null}{otherSheet}</>;
 
   const row = (g: GGame) => (
     <GameRow
@@ -118,6 +137,7 @@ export default function GameList({
         onGameChange={onGameChange}
         onGameRemoved={onGameRemoved}
       />
+      {otherSheet}
     </>
   );
 }

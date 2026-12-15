@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import AppLayout from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
+import { fetchUserGames } from "@/lib/fetchGames";
 import { tournamentIdOf } from "@/lib/gameView";
 import { supabase } from "@/integrations/supabase/client";
 import { getLeaderboardCached } from "@/lib/leaderboardCache";
@@ -178,6 +179,9 @@ const FriendProfile = () => {
         });
         setRanks(nextRanks);
 
+        const gamesLoad = fetchUserGames(userId, 2000);
+        gamesLoad.catch(() => {}); // handled where it's awaited below
+
         // Tournament data — both legacy summary AND the recent-tournaments list
         try {
           const seen = new Set<string>();
@@ -210,30 +214,17 @@ const FriendProfile = () => {
           // tournament solo and just logged the games — the friend has
           // game_players rows but no participant row, so the two earlier
           // queries miss it entirely.
-          const { data: playedRows } = await supabase
-            .from("game_players")
-            .select("game_id")
-            .eq("user_id", userId);
-          const playedGameIds = Array.from(
-            new Set((playedRows ?? []).map((r: any) => r.game_id).filter(Boolean))
-          ) as string[];
-          if (playedGameIds.length > 0) {
-            const { data: tgRows } = await supabase
-              .from("tournament_games")
-              .select("tournament_id")
-              .in("game_id", playedGameIds);
-            const playedTournamentIds = Array.from(
-              new Set((tgRows ?? []).map((r: any) => r.tournament_id).filter(Boolean))
-            ).filter((tid) => !seen.has(tid as string)) as string[];
-            if (playedTournamentIds.length > 0) {
-              const { data: playedTournaments } = await supabase
-                .from("tournaments")
-                .select("id, game_mode, tournament_type, status, outcome, current_round, created_at, user_id")
-                .in("id", playedTournamentIds);
-              (playedTournaments as any[] ?? []).forEach((t: any) => {
-                if (t && !seen.has(t.id)) { seen.add(t.id); rows.push(t); }
-              });
-            }
+          const playedTournamentIds = Array.from(
+            new Set((await gamesLoad).map(tournamentIdOf).filter((id): id is string => !!id && !seen.has(id)))
+          ).slice(0, 200); // ids go in the URL, which has a length limit
+          if (playedTournamentIds.length > 0) {
+            const { data: playedTournaments } = await supabase
+              .from("tournaments")
+              .select("id, game_mode, tournament_type, status, outcome, current_round, created_at, user_id")
+              .in("id", playedTournamentIds);
+            (playedTournaments as any[] ?? []).forEach((t: any) => {
+              if (t && !seen.has(t.id)) { seen.add(t.id); rows.push(t); }
+            });
           }
 
           rows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -260,26 +251,12 @@ const FriendProfile = () => {
 
         // Stats
         try {
-          const { data: playerRows, error: playersError } = await supabase
-            .from("game_players")
-            .select("game_id, score, goals, assists, saves, shots, is_mvp, contribution_score, mmr")
-            .eq("user_id", userId);
-
-          if (playersError) throw playersError;
-          if (!playerRows || playerRows.length === 0) {
-            setProfileStats(null);
-            return;
-          }
-
-          const gameIds = playerRows.map((r) => r.game_id);
-          const { data: gamesData, error: gamesError } = await supabase
-            .from("games")
-            .select("id, result, played_at, game_mode, game_type, tournament_type, tournament_games(tournament_id), game_players(user_id, player_name, score, goals, assists, saves, shots, is_mvp, contribution_score, team)")
-            .in("id", gameIds)
-            .order("played_at", { ascending: false });
-
-          if (gamesError) throw gamesError;
-          if (!gamesData || gamesData.length === 0) {
+          const gamesData = await gamesLoad;
+          const playerRows = gamesData.flatMap((g) => {
+            const row = g.game_players.find((p) => p.user_id === userId);
+            return row ? [{ ...row, game_id: g.id }] : [];
+          });
+          if (!playerRows.length) {
             setProfileStats(null);
             return;
           }
@@ -296,9 +273,10 @@ const FriendProfile = () => {
           const teammateMap = new Map<string, { name: string; games: number; wins: number }>();
           gamesData.forEach((game) => {
             const isWin = game.result === "win";
-            const players = ((game as any).game_players || []);
-            players.forEach((p: any) => {
-              if (!p.user_id || p.user_id === userId) return;
+            const players = game.game_players;
+            const theirTeam = players.find((p) => p.user_id === userId)?.team;
+            players.forEach((p) => {
+              if (!p.user_id || p.user_id === userId || p.team !== theirTeam) return;
               const prev = teammateMap.get(p.user_id);
               teammateMap.set(p.user_id, {
                 name:  p.player_name ?? "Unknown",
@@ -506,11 +484,12 @@ const FriendProfile = () => {
             setChartData({ points: [], activeModes: [] });
           }
 
-          // Best game
-          if (playerRows.length > 0) {
-            const bestRow = playerRows.reduce((best, row) =>
-              safeNum(row.contribution_score) > safeNum(best.contribution_score) ? row : best
-            , playerRows[0]);
+          // Best game: the biggest share of a team's work against an even split.
+          // 1v1 is left out because it's always 100%.
+          const sharedRows = standardRows.filter((r) => modeMap.get(r.game_id) !== "1v1");
+          if (sharedRows.length > 0) {
+            const overEven = (r: (typeof sharedRows)[number]) => safeNum(r.contribution_score) * (modeMap.get(r.game_id) === "2v2" ? 2 : 3);
+            const bestRow = sharedRows.reduce((best, row) => (overEven(row) > overEven(best) ? row : best));
             const bestGameData = gamesData.find((g) => g.id === bestRow.game_id);
             if (bestGameData) {
               const myRow = ((bestGameData as any).game_players ?? []).find((p: any) => p.user_id === userId);

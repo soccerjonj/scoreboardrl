@@ -3,6 +3,7 @@ import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, Crown, Users2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { fromSeatOf } from "@/lib/fetchGames";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -24,6 +25,7 @@ type GamePlayer = {
 
 type GameRow = {
   id: string;
+  created_by?: string | null;
   result: string;
   played_at: string;
   game_players: GamePlayer[];
@@ -196,9 +198,9 @@ const SquadCompare = () => {
         // 4. Fetch the full together-games with all player rows
         const { data: gamesData } = await supabase
           .from("games")
-          .select("id, result, played_at, game_players(user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score)")
+          .select("id, created_by, result, played_at, game_players(user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score)")
           .in("id", togetherIds);
-        const games = (gamesData ?? []) as GameRow[];
+        const games = ((gamesData ?? []) as GameRow[]).map((g) => fromSeatOf(g, user.id));
 
         // 5. Aggregate per member across together-games
         const aggMap = new Map<string, MemberAgg>();

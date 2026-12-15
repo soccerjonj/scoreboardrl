@@ -14,6 +14,9 @@ import {
   teamSizeOf,
   teammates,
   toRows,
+  mmrTracks,
+  sessionTrend,
+  standoutTimes,
   winConditions,
   type EGame,
   type EPlayer,
@@ -99,13 +102,25 @@ describe("winConditions and closeGames", () => {
     const scored = top.find((c) => c.label === "You score 2+")!;
     expect(scored.winRate).toBe(1);
     expect(scored.games).toBe(6);
+    expect(scored.clear).toBe(false); // 6 games can't settle it
+  });
+
+  it("only calls a pattern clear when it's more than luck, and never uses MVP", () => {
+    const many = (n: number, wins: number, goals: number): EGame[] =>
+      Array.from({ length: n }, (_, i) => game(i < wins ? "win" : "loss", [p("Me", "b", { goals, shots: 3, saves: 1, is_mvp: i < wins }), p("O", "o")], "1v1"));
+    const real = winConditions(toRows([...many(40, 30, 2), ...many(40, 12, 1)], me));
+    expect(real[0]).toMatchObject({ label: "You score 2+", clear: true });
+    const luck = winConditions(toRows([...many(20, 12, 2), ...many(20, 9, 1)], me));
+    expect(luck.some((c) => c.clear)).toBe(false);
+    expect([...real, ...luck].some((c) => c.label.includes("MVP"))).toBe(false);
   });
 
   it("splits close games from blowouts and grades clutch", () => {
     const c = closeGames(rows);
     expect(c.close.games).toBe(6); // the 0–1 losses
     expect(c.blowout.games).toBe(0);
-    expect(c.grade).toBe("F");
+    expect(c.grade).toBeNull(); // too few to grade
+    expect(closeGames([...rows, ...rows, ...rows]).grade).toBe("F");
   });
 });
 
@@ -119,6 +134,43 @@ describe("bySessionIndex", () => {
     const out = bySessionIndex(toRows(games, me));
     expect(out[0]).toEqual({ wins: 2, games: 2 });
     expect(out[1]).toEqual({ wins: 0, games: 1 });
+  });
+
+  it("counts games hidden by a filter", () => {
+    const games = [game("win", [p("Me", "b")], "1v1", 10), game("loss", [p("Me", "b")], "1v1", 10), game("win", [p("Me", "b"), p("Kai", "b")], "2v2", 10)];
+    const all = toRows(games, me);
+    const out = bySessionIndex(all.filter((r) => r.game.game_mode === "2v2"), 6, all);
+    expect(out.map((s) => s.games)).toEqual([0, 0, 1, 0, 0, 0]);
+  });
+});
+
+describe("sessionTrend", () => {
+  const slots = (early: [number, number], late: [number, number]) =>
+    [{ wins: early[0], games: early[1] }, { wins: 0, games: 0 }, { wins: 0, games: 0 }, { wins: 0, games: 0 }, { wins: late[0], games: late[1] }];
+  it("says nothing without 20 games on each side", () => {
+    expect(sessionTrend(slots([30, 50], [1, 8]))).toBeNull();
+  });
+  it("only claims a change that's bigger than luck", () => {
+    expect(sessionTrend(slots([30, 50], [11, 22]))!.clear).toBe(false);
+    expect(sessionTrend(slots([60, 90], [12, 40]))).toMatchObject({ clear: true });
+  });
+});
+
+describe("standoutTimes", () => {
+  const grid = (d: number, b: number, hot: { wins: number; games: number }) =>
+    Array.from({ length: 7 }, (_, i) => Array.from({ length: 5 }, (_, j) => (i === d && j === b ? hot : { wins: 2, games: 4 })));
+  it("names a slot only on strong evidence", () => {
+    expect(standoutTimes(grid(1, 2, { wins: 4, games: 4 }))).toEqual({ best: null, worst: null });
+    expect(standoutTimes(grid(1, 2, { wins: 18, games: 20 })).best).toMatchObject({ d: 1, b: 2 });
+    expect(standoutTimes(grid(1, 2, { wins: 1, games: 16 })).worst).toMatchObject({ d: 1, b: 2 });
+  });
+});
+
+describe("mmrTracks", () => {
+  it("keeps each playlist's MMR apart", () => {
+    const g = (mode: string, mmr: number) => game("win", [p("Me", "b", { mmr }), p("O", "o")], mode);
+    const tracks = mmrTracks(toRows([g("2v2", 1000), g("1v1", 700), g("2v2", 1010)], me));
+    expect(tracks.map((t) => [t.mode, t.rows.map((r) => r.me.mmr)])).toEqual([["2v2", [1000, 1010]], ["1v1", [700]]]);
   });
 });
 
@@ -141,7 +193,7 @@ describe("records", () => {
     expect(r["Highest score"]).toBe(812);
     expect(r["Win streak"]).toBe(2);
     expect(r["MVP streak"]).toBe(2);
-    expect(r["Peak MMR"]).toBe(1009);
+    expect(r["Peak 1v1 MMR"]).toBe(1009);
     expect(r["Best session"]).toBe(9);
   });
 });

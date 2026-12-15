@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Users2, ChevronDown, ChevronUp, Loader2, Pencil, Trash2, Trophy, BarChart3, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { fromSeatOf } from "@/lib/fetchGames";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { CarryMeter } from "@/components/game/CarryMeter";
@@ -36,6 +37,7 @@ type GamePlayer = {
 
 type GameRow = {
   id: string;
+  created_by?: string | null;
   result: string;
   played_at: string;
   game_mode: string;
@@ -115,11 +117,11 @@ export default function SquadCard({ squad, viewerUserId, onEdit, onDelete }: Pro
       // 4. Fetch the full games + players for chemistry stats and recent list
       const { data: gamesData } = await supabase
         .from("games")
-        .select("id, result, played_at, game_mode, game_type, tournament_type, game_players(user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score)")
+        .select("id, created_by, result, played_at, game_mode, game_type, tournament_type, game_players(user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score)")
         .in("id", togetherGameIds)
         .order("played_at", { ascending: false });
 
-      setGames((gamesData ?? []) as GameRow[]);
+      setGames(((gamesData ?? []) as GameRow[]).map((g) => fromSeatOf(g, viewerUserId)));
 
       // 5. Find tournaments where the squad played together. A tournament
       // counts when at least one of its games is in our togetherGameIds set.

@@ -5,9 +5,10 @@ import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import {
-  TIME_BUCKETS, WEEKDAYS, bySessionIndex, closeGames, heatmap, histogram, playstyle, series, summarize, winConditions,
+  TIME_BUCKETS, WEEKDAYS, bySessionIndex, closeGames, heatmap, histogram, mmrTracks, playstyle, series, sessionTrend, standoutTimes, summarize, winConditions,
   type MetricKey, type Row, type Summary,
 } from "@/lib/statsEngine";
+import { modeLabelOf } from "@/lib/gameView";
 import { Delta, Donut, Locked, Meter, Panel, Section, WinRate, fmt, pct, winTone } from "./parts";
 
 const METRICS: Array<{ key: MetricKey; label: string }> = [
@@ -36,16 +37,21 @@ type Props = {
   /** Same playlist filter, any date — used for period comparisons. */
   allRows: Row[];
   compareDays: number;
+  /** Every game in any playlist, for counting a game's place in its session. */
+  everyRows?: Row[];
 };
 
-export default function MeView({ rows, allRows, compareDays }: Props) {
+/** Fewer games than this on either side and a "vs before" arrow is mostly luck. */
+const MIN_COMPARE = 10;
+
+export default function MeView({ rows, allRows, compareDays, everyRows }: Props) {
   const [metric, setMetric] = useState<MetricKey>("mmr");
   const s = useMemo(() => summarize(rows), [rows]);
   const prev = useMemo(() => {
     const span = compareDays * 864e5;
     const now = Date.now();
     const p = allRows.filter((r) => r.at <= now - span && r.at > now - 2 * span);
-    return p.length >= 3 ? summarize(p) : null;
+    return p.length >= MIN_COMPARE && allRows.filter((r) => r.at > now - span).length >= MIN_COMPARE ? summarize(p) : null;
   }, [allRows, compareDays]);
   const current = useMemo(() => summarize(allRows.filter((r) => r.at > Date.now() - compareDays * 864e5)), [allRows, compareDays]);
 
@@ -64,7 +70,9 @@ export default function MeView({ rows, allRows, compareDays }: Props) {
           <div className="text-2xs text-muted-foreground">Your playstyle</div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2">
             <span className="text-lg font-semibold text-primary">{style}</span>
-            <span className="font-mono text-2xs text-muted-foreground">{s.games} games</span>
+            <span className="text-2xs text-muted-foreground">
+              {teamRows.length < 20 && "Early read · "}<span className="font-mono">{teamRows.length}</span> team games
+            </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{PLAYSTYLE_BLURB[style]}</p>
         </Panel>
@@ -93,7 +101,7 @@ export default function MeView({ rows, allRows, compareDays }: Props) {
               <div className="text-2xs text-muted-foreground">{label}</div>
               <div className="mt-0.5 flex items-baseline justify-between">
                 <span className="font-mono text-base">{value}</span>
-                {prev && current.games > 0 && <Delta value={delta as number} digits={digits} suffix={suffix} />}
+                {prev && <Delta value={delta as number} digits={digits} suffix={suffix} />}
               </div>
             </button>
           ))}
@@ -125,23 +133,27 @@ export default function MeView({ rows, allRows, compareDays }: Props) {
               Shot accuracy · {fmt(s.perGame.goals, 2)} goals from {fmt(s.perGame.shots, 2)} shots a game
             </div>
           </div>
-          {prev && current.games > 0 && <Delta value={(current.shotAccuracy - prev.shotAccuracy) * 100} digits={0} suffix="%" />}
+          {prev && <Delta value={(current.shotAccuracy - prev.shotAccuracy) * 100} digits={0} suffix="%" />}
         </Panel>
       </Section>
 
       {rows.length >= 10 ? <ScoreSpread rows={rows} /> : <Locked title="Score spread" have={rows.length} need={10} />}
-      {rows.length >= 15 ? <WinConditionsCard rows={rows} /> : <Locked title="What wins you games" have={rows.length} need={15} />}
+      {rows.length >= 15 ? <WinConditionsCard rows={rows} /> : <Locked title="Your record when…" have={rows.length} need={15} />}
       {rows.length >= 10 ? <CloseGamesCard rows={rows} /> : <Locked title="Close games" have={rows.length} need={10} />}
       {rows.length >= 30 ? <HeatmapCard rows={rows} /> : <Locked title="Best time to play" have={rows.length} need={30} />}
-      {rows.length >= 15 ? <SessionCard rows={rows} /> : <Locked title="Game in session" have={rows.length} need={15} />}
+      {rows.length >= 15 ? <SessionCard rows={rows} everyRows={everyRows} /> : <Locked title="Game in session" have={rows.length} need={15} />}
     </div>
   );
 }
 
 function TrendCard({ rows, metric, setMetric, summary }: { rows: Row[]; metric: MetricKey; setMetric: (m: MetricKey) => void; summary: Summary }) {
+  const tracks = useMemo(() => mmrTracks(rows), [rows]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const track = tracks.find((t) => t.key === picked) ?? tracks[0];
+  const trackLabel = (t: (typeof tracks)[number]) => modeLabelOf({ game_mode: t.mode, game_type: t.gameType, tournament_type: t.rows[0].game.tournament_type });
   const data = useMemo(
-    () => series(rows, metric).filter((d) => d.value != null).map((d) => ({ ...d, label: format(d.at, "MMM d") })),
-    [rows, metric]
+    () => series(metric === "mmr" ? track?.rows ?? [] : rows, metric).filter((d) => d.value != null).map((d) => ({ ...d, label: format(d.at, "MMM d") })),
+    [rows, metric, track]
   );
   const isPct = metric === "winRate" || metric === "mvpRate";
   const first = data[0]?.value ?? 0;
@@ -173,13 +185,33 @@ function TrendCard({ rows, metric, setMetric, summary }: { rows: Row[]; metric: 
       </div>
       <Panel>
         <div className="flex items-baseline justify-between">
-          <span className="font-mono text-2xl font-medium">{headline}</span>
+          <span>
+            <span className="font-mono text-2xl font-medium">{headline}</span>
+            {metric === "mmr" && tracks.length === 1 && <span className="ml-2 text-xs text-muted-foreground">{trackLabel(track)}</span>}
+          </span>
           {data.length > 1 && (
             <span className="text-2xs text-muted-foreground">
               {metric === "mmr" ? <Delta value={last - first} digits={0} /> : <>10-game rolling avg</>}
             </span>
           )}
         </div>
+        {metric === "mmr" && tracks.length > 1 && (
+          <div role="group" aria-label="MMR playlist" className="mt-2 flex flex-wrap gap-1.5">
+            {tracks.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setPicked(t.key)}
+                aria-pressed={t === track}
+                className={cn(
+                  "h-8 rounded-full border px-3 text-xs transition-colors",
+                  t === track ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {trackLabel(t)}
+              </button>
+            ))}
+          </div>
+        )}
         {data.length > 1 ? (
           <ChartContainer config={{ value: { label: METRICS.find((m) => m.key === metric)!.label, color: "hsl(var(--primary))" } }} className="mt-2 h-40 w-full">
             <AreaChart data={data} margin={{ left: 0, right: 4, top: 6, bottom: 0 }}>
@@ -193,7 +225,7 @@ function TrendCard({ rows, metric, setMetric, summary }: { rows: Row[]; metric: 
           </ChartContainer>
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
-            {metric === "mmr" ? "Log games with your MMR visible to chart it." : "Log a couple more games to see a trend."}
+            {metric === "mmr" ? (data.length ? "One more game in this playlist and you'll see a trend." : "Log games with your MMR visible to chart it.") : "Log a couple more games to see a trend."}
           </p>
         )}
       </Panel>
@@ -234,8 +266,9 @@ function WinConditionsCard({ rows }: { rows: Row[] }) {
   const conds = winConditions(rows, 5, 5);
   const base = summarize(rows).winRate;
   if (!conds.length) return null;
+  const swing = conds.find((c) => c.clear);
   return (
-    <Section title="What wins you games" aside={`overall ${pct(base)}`}>
+    <Section title="Your record when…" aside={`overall ${pct(base)}`}>
       <Panel className="space-y-2">
         {conds.map((c) => (
           <div key={c.label} className="flex items-center justify-between gap-2 text-xs">
@@ -246,14 +279,16 @@ function WinConditionsCard({ rows }: { rows: Row[] }) {
             </span>
           </div>
         ))}
-        {conds[0] && (
-          <div className="flex gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
-            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-            <span>
-              Biggest swing: when {conds[0].label.replace(/^You /, "you ").replace(/^You're/, "you're")}, you win {pct(conds[0].winRate)} vs {pct(base)} overall.
-            </span>
-          </div>
-        )}
+        <div className="flex gap-1.5 border-t border-border pt-2 text-xs text-muted-foreground">
+          {swing ? (
+            <>
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+              <span>Clearest pattern: when {swing.label.replace(/^You/, "you")}, you win {pct(swing.winRate)} vs {pct(base)} overall.</span>
+            </>
+          ) : (
+            <span>Nothing here stands out from luck yet. More games will tell.</span>
+          )}
+        </div>
       </Panel>
     </Section>
   );
@@ -277,49 +312,49 @@ function CloseGamesCard({ rows }: { rows: Row[] }) {
   );
 }
 
+/** Slots with fewer games stay grey, so one lucky win isn't a bright 100%. */
+const HEAT_MIN = 4;
+/** Softer than `winTone` so the number on top stays readable. */
+const heatTone = (r: number) => `hsl(var(--${r >= 0.5 ? "win" : "loss"}) / ${Math.min(0.45, 0.12 + Math.abs(r - 0.5) * 1.2)})`;
+
 function HeatmapCard({ rows }: { rows: Row[] }) {
   const cells = heatmap(rows);
-  let best: { d: number; b: number; r: number } | null = null;
-  let worst: { d: number; b: number; r: number } | null = null;
-  cells.forEach((day, d) => day.forEach((c, b) => {
-    if (c.games < 4) return;
-    const r = c.wins / c.games;
-    if (!best || r > best.r) best = { d, b, r };
-    if (!worst || r < worst.r) worst = { d, b, r };
-  }));
+  const { best, worst } = standoutTimes(cells);
   const name = (x: { d: number; b: number }) => `${WEEKDAYS[x.d]} ${TIME_BUCKETS[x.b].label.toLowerCase()}`;
   return (
-    <Section title="Best time to play" aside="win rate">
+    <Section title="Best time to play" aside="win %">
       <Panel>
         <div className="grid grid-cols-[2.25rem_repeat(5,1fr)] gap-1 text-2xs">
           <span />
           {TIME_BUCKETS.map((t) => <span key={t.label} className="truncate text-center text-subtle">{t.label}</span>)}
           {cells.map((day, d) => (
             <div key={d} className="contents">
-              <span className="text-subtle">{WEEKDAYS[d]}</span>
+              <span className="self-center text-subtle">{WEEKDAYS[d]}</span>
               {day.map((c, b) => (
-                <span key={b} className="h-5 rounded" style={{ background: winTone(c.games ? c.wins / c.games : 0.5, c.games) }}
-                  title={c.games ? `${WEEKDAYS[d]} ${TIME_BUCKETS[b].label}: ${c.wins}–${c.games - c.wins}` : "No games"} />
+                <span key={b} role="img"
+                  aria-label={`${WEEKDAYS[d]} ${TIME_BUCKETS[b].label.toLowerCase()}: ${c.games ? `${c.wins} wins, ${c.games - c.wins} losses` : "no games"}`}
+                  className={cn("flex h-6 items-center justify-center rounded font-mono", c.games < HEAT_MIN && "bg-secondary text-muted-foreground")}
+                  style={c.games < HEAT_MIN ? undefined : { background: heatTone(c.wins / c.games) }}>
+                  {c.games > 0 && Math.round((c.wins / c.games) * 100)}
+                </span>
               ))}
             </div>
           ))}
         </div>
-        {best && worst && best !== worst && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Best: <span className="text-win">{name(best)} {pct((best as { r: number }).r)}</span>. Worst: <span className="text-loss">{name(worst)} {pct((worst as { r: number }).r)}</span>.
-          </p>
-        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          {best && <>You win more on <span className="text-win">{name(best)}s: {pct(best.winRate)}</span> over {best.games} games. </>}
+          {worst && <>You win less on <span className="text-loss">{name(worst)}s: {pct(worst.winRate)}</span> over {worst.games} games. </>}
+          {!best && !worst && "No time of week stands out from luck yet. "}
+          Grey slots have under {HEAT_MIN} games.
+        </p>
       </Panel>
     </Section>
   );
 }
 
-function SessionCard({ rows }: { rows: Row[] }) {
-  const slots = bySessionIndex(rows, 6);
-  const rated = slots.filter((s) => s.games >= 3);
-  const early = slots.slice(0, 3).reduce((a, s) => ({ w: a.w + s.wins, g: a.g + s.games }), { w: 0, g: 0 });
-  const late = slots.slice(4).reduce((a, s) => ({ w: a.w + s.wins, g: a.g + s.games }), { w: 0, g: 0 });
-  const drop = early.g >= 5 && late.g >= 5 ? early.w / early.g - late.w / late.g : 0;
+function SessionCard({ rows, everyRows }: { rows: Row[]; everyRows?: Row[] }) {
+  const slots = bySessionIndex(rows, 6, everyRows);
+  const trend = sessionTrend(slots);
   return (
     <Section title="Game in session" aside="win rate by game number">
       <Panel>
@@ -334,13 +369,12 @@ function SessionCard({ rows }: { rows: Row[] }) {
         <div className="mt-1 flex justify-between font-mono text-2xs text-subtle">
           {slots.map((_, i) => <span key={i} className="flex-1 text-center">{i === slots.length - 1 ? `${i + 1}+` : i + 1}</span>)}
         </div>
-        {rated.length >= 2 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {drop > 0.08 ? `You win ${pct(drop)} less from game 5 on. Long sessions cost you.`
-              : drop < -0.08 ? `You get better as you warm up: ${pct(-drop)} higher from game 5 on.`
-              : "Your win rate holds steady through long sessions."}
-          </p>
-        )}
+        <p className="mt-2 text-xs text-muted-foreground">
+          {!trend ? "Too early to tell if long sessions help or hurt you."
+            : !trend.clear ? "No clear change in your win rate through long sessions."
+            : trend.change < 0 ? `Your win rate drops ${Math.round(-trend.change * 100)} points from game 5 on.`
+            : `Your win rate climbs ${Math.round(trend.change * 100)} points from game 5 on.`}
+        </p>
       </Panel>
     </Section>
   );

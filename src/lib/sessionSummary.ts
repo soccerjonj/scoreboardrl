@@ -207,8 +207,6 @@ export function buildSessionSummary(
   };
   const modeAcc = new Map<string, ModeAcc>();
 
-  let bestMoment: SessionGameMoment | null = null;
-  let worstMoment: SessionGameMoment | null = null;
   let contribTotal = 0;
   let contribCount = 0;
 
@@ -250,7 +248,7 @@ export function buildSessionSummary(
     totals.teamGoalsFor     += teamGoalsFor;
     totals.teamGoalsAgainst += teamGoalsAgainst;
 
-    if (cs > 0) {
+    if (cs > 0 && teamSize > 1) {
       // Normalize to "% share of equal-contribution" (matches CarryMeter math)
       contribTotal += cs * teamSize;
       contribCount += 1;
@@ -273,12 +271,6 @@ export function buildSessionSummary(
       teamGoalsAgainst,
     };
     moments.push(moment);
-
-    // Best = highest cs (fallback score). Worst = lowest cs (fallback score).
-    const rank = (m: SessionGameMoment) =>
-      m.contributionScore > 0 ? m.contributionScore : m.score / 100;
-    if (!bestMoment  || rank(moment) > rank(bestMoment))  bestMoment  = moment;
-    if (!worstMoment || rank(moment) < rank(worstMoment)) worstMoment = moment;
 
     // Mode breakdown
     const modeKey = `${game.game_mode}__${game.game_type}__${(game as any).tournament_type ?? ""}`;
@@ -340,6 +332,15 @@ export function buildSessionSummary(
       }
     }
   }
+
+  // Best and worst by share of the team's work against an even split. 1v1 has no
+  // team to share with, so a session of only 1v1s goes by score instead.
+  const shared = moments.filter((m) => m.contributionScore > 0 && teamSizeFor(m.gameMode) > 1);
+  const ranked = shared.length
+    ? [...shared].sort((a, b) => b.contributionScore * teamSizeFor(b.gameMode) - a.contributionScore * teamSizeFor(a.gameMode))
+    : [...moments].sort((a, b) => b.score - a.score);
+  const bestMoment = ranked[0] ?? null;
+  const worstMoment = ranked[ranked.length - 1] ?? null;
 
   const gamesCount = moments.length;
   const wins   = results.filter((r) => r === "win").length;

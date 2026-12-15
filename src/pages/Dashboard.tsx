@@ -12,7 +12,6 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { calculateContributionScores } from "@/lib/carryScore";
 import { getRankIcon } from "@/lib/rankIcons";
 import { tierTextClass } from "@/lib/rankColors";
 import AppLayout from "@/components/layout/AppLayout";
@@ -148,71 +147,19 @@ const Dashboard = () => {
     return { userId: user?.id, names };
   }, [user?.id, rlName]);
 
-  // ── Recalculate contribution scores for all games on every load ──────────────
-  const backfillCarryScores = useCallback(async (loadedGames: GameWithPlayers[]) => {
-    if (!user) return;
-
-    const needsBackfill = loadedGames.filter((game) =>
-      (game.game_players ?? []).every((p) => p.team != null)
-    );
-
-    if (needsBackfill.length === 0) return;
-
-    // Build a flat map of player_row_id → new contribution_score
-    const playerScoreUpdates = new Map<string, number>();
-
-    for (const game of needsBackfill) {
-      const playersForCalc = (game.game_players ?? []).map((p) => ({
-        name:    p.player_name,
-        team:    p.team as "blue" | "orange",
-        score:   p.score,
-        goals:   p.goals,
-        assists: p.assists,
-        saves:   p.saves,
-        shots:   p.shots,
-      }));
-
-      const contributionMap = calculateContributionScores(playersForCalc);
-
-      await Promise.all(
-        (game.game_players ?? []).map((row) => {
-          const contributionScore = contributionMap.get(normalizeName(row.player_name)) ?? 1;
-          playerScoreUpdates.set(row.id, contributionScore);
-          return supabase
-            .from("game_players")
-            .update({ contribution_score: contributionScore })
-            .eq("id", row.id);
-        })
-      );
-    }
-
-    // Patch in-memory state directly — no re-fetch, no dataset mismatch
-    setGames((prev) =>
-      prev.map((game) => ({
-        ...game,
-        game_players: (game.game_players ?? []).map((p) => {
-          const updated = playerScoreUpdates.get(p.id);
-          return updated !== undefined ? { ...p, contribution_score: updated } : p;
-        }),
-      }))
-    );
-  }, [user]);
-
-  useEffect(() => {
-    if (!loading && games.length > 0) {
-      backfillCarryScores(games);
-    }
-  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Standard games (ranked 1v1/2v2/3v3 and Soccar tournaments). Somebody who has
+  // only played casual or extra modes so far sees those instead of zeros.
+  const countedGames = useMemo(() => {
+    const standard = games.filter((g) => isStandardGame(g as any));
+    return standard.length ? standard : games;
+  }, [games]);
 
   // ── Quick stats ─────────────────────────────────────────────────────────────
   const quickStats = useMemo(() => {
     let totalGames = 0, wins = 0, totalScore = 0, totalGoals = 0, mvps = 0;
     let totalContrib = 0, contribGames = 0;
     const results: string[] = [];
-    games.forEach((game) => {
-      // Only count standard games in quick stats (competitive 1v1/2v2/3v3 + tournament Soccar 2v2/3v3)
-      if (!isStandardGame(game as any)) return;
+    countedGames.forEach((game) => {
       const userRow = game.game_players?.find(
         (p) => (userTarget.userId && p.user_id === userTarget.userId) || userTarget.names.includes(normalizeName(p.player_name))
       );
@@ -250,11 +197,11 @@ const Dashboard = () => {
       currentStreakType,
       avgContributionScore: contribGames ? totalContrib / contribGames : null,
     };
-  }, [games, userTarget]);
+  }, [countedGames, userTarget]);
 
   const recentStreak = useMemo(
-    () => games.slice(0, 5).map((g) => (g.result === "win" ? "W" : "L")),
-    [games]
+    () => countedGames.slice(0, 5).map((g) => (g.result === "win" ? "W" : "L")),
+    [countedGames]
   );
 
   if (authLoading || loading) {

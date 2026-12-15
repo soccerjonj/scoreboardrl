@@ -13,6 +13,7 @@ import { calculateContributionScores } from "@/lib/carryScore";
 import { linkPlayersByName } from "@/lib/playerLinking";
 import { bracketUndoFor } from "@/lib/tournamentProgress";
 import { requestTournamentSync } from "@/hooks/useTournamentSession";
+import { removeUpload } from "@/lib/storage";
 import type { GGame, GPlayer } from "@/lib/gameView";
 
 export type PlayerEdit = { id: string; player_name: string; score: number; goals: number; assists: number; saves: number; shots: number; is_mvp: boolean };
@@ -101,13 +102,15 @@ export function useGameActions(rlName: string | null) {
     }
   }, [user, rlName, toast]);
 
-  const deleteGame = useCallback(async (gameId: string): Promise<boolean> => {
+  const deleteGame = useCallback(async (game: GGame): Promise<boolean> => {
+    const gameId = game.id;
     try {
       const undoBracket = await bracketUndoFor(gameId);
       const a = await supabase.from("game_players").delete().eq("game_id", gameId);
       if (a.error) throw a.error;
       const b = await supabase.from("games").delete().eq("id", gameId);
       if (b.error) throw b.error;
+      void removeUpload(game.screenshot_url);
       if (undoBracket) {
         try {
           await undoBracket();

@@ -91,7 +91,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
   };
 
   const destroy = async () => {
-    const ok = confirm === "delete" ? await deleteGame(game.id) : await removeFromProfile(game.id);
+    const ok = confirm === "delete" ? await deleteGame(game) : await removeFromProfile(game.id);
     if (!ok) return;
     onIndexChange(null);
     onGameRemoved?.(game.id);

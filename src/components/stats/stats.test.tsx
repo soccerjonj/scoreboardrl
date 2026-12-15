@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import MeView from "./MeView";
 import SquadView from "./SquadView";
@@ -24,7 +24,7 @@ describe("Stats views", () => {
   it("Me renders every unlocked breakdown for a full season", () => {
     render(<MeView rows={rows} allRows={rows} compareDays={30} />);
     expect(screen.getByText("Your playstyle")).toBeInTheDocument();
-    for (const title of ["Per game", "Your share of the team", "Shooting", "Score spread", "What wins you games", "Close games", "Best time to play", "Game in session"]) {
+    for (const title of ["Per game", "Your share of the team", "Shooting", "Score spread", "Your record when…", "Close games", "Best time to play", "Game in session"]) {
       expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
     }
     expect(screen.queryByText(/Unlocks after/)).not.toBeInTheDocument();
@@ -35,6 +35,15 @@ describe("Stats views", () => {
     render(<MeView rows={few} allRows={few} compareDays={30} />);
     expect(screen.getByText("Best time to play")).toBeInTheDocument();
     expect(screen.getAllByText(/Unlocks after/).length).toBeGreaterThan(2);
+  });
+
+  it("Me charts one playlist's MMR at a time", () => {
+    render(<MeView rows={rows} allRows={rows} compareDays={30} />);
+    const pills = within(screen.getByRole("group", { name: "MMR playlist" })).getAllByRole("button");
+    expect(pills.map((b) => b.textContent).sort()).toEqual(["1v1 ranked", "2v2 ranked", "3v3 ranked"]);
+    expect(pills[0]).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(pills[1]);
+    expect(pills[1]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("Squad lists best teammates when nobody is picked", () => {

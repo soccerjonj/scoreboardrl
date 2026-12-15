@@ -760,7 +760,7 @@ const LogGame = () => {
       const savedContrib = effectiveMe
         ? calculateContributionScores(
             players.map(p => ({ name: p.name, team: p.team, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots }))
-          ).get(players.find(p => norm(p.name) === norm(effectiveMe))?.name ?? "") ?? null
+          ).get(norm(effectiveMe)) ?? null
         : null;
       setSaved({ me: effectiveMe, contribution: savedContrib, teamSize: savedTeamSize });
       setStep("done");
