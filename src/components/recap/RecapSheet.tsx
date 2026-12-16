@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as htmlToImage from "html-to-image";
 import { format } from "date-fns";
 import { Copy, Loader2, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import GameSheet from "@/components/game/GameSheet";
 import { averagesByMode, type GGame } from "@/lib/gameView";
 import type { PlayerMatchTarget } from "@/lib/playerMatch";
+import { drawImage, inlined, shareImage } from "@/lib/shareImage";
 import { buildSessionRecap, recapText, type Friend } from "@/lib/sessionRecap";
 import RecapView from "./RecapView";
 import RecapImage from "./RecapImage";
@@ -22,24 +22,6 @@ type Props = {
   subject: PlayerMatchTarget;
   rlName: string | null;
 };
-
-/** As data, so a picture that can't be read across sites never spoils the image. */
-async function inlined(url: string | null): Promise<string | null> {
-  if (!url) return null;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
 async function loadPeople(userId: string): Promise<{ me: Partial<Friend>; friends: Friend[] }> {
   const { data: rows } = await supabase.from("friend_requests").select("sender_id, receiver_id").eq("status", "accepted")
@@ -100,11 +82,7 @@ function Recap({ gameId, games, subject, rlName }: Omit<Props, "onClose">) {
   const draw = useCallback(async () => {
     setImage(null);
     try {
-      await document.fonts?.ready;
-      const el = node.current!;
-      const options = { width: el.offsetWidth, height: el.offsetHeight, pixelRatio: 1.5, backgroundColor: getComputedStyle(el).backgroundColor };
-      await htmlToImage.toBlob(el, options); // Safari leaves fonts and pictures out of the first one
-      setImage((await htmlToImage.toBlob(el, options)) ?? "failed");
+      setImage((await drawImage(node.current!, 1.5)) ?? "failed");
     } catch {
       setImage("failed");
     }
@@ -116,21 +94,9 @@ function Recap({ gameId, games, subject, rlName }: Omit<Props, "onClose">) {
   const share = async () => {
     if (image === "failed") { void draw(); return; }
     if (!image) return;
-    const file = new File([image], `rocket-league-${format(new Date(recap.startAt), "yyyy-MM-dd")}.png`, { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-      } catch (err) {
-        if ((err as Error).name !== "AbortError") toast({ title: "Couldn't share that", description: "Tap Share image to try again.", variant: "destructive" });
-      }
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(image);
-    a.download = file.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    toast({ title: "Image saved to your downloads" });
+    const done = await shareImage(image, `rocket-league-${format(new Date(recap.startAt), "yyyy-MM-dd")}.png`);
+    if (done === "saved") toast({ title: "Image saved to your downloads" });
+    if (done === "failed") toast({ title: "Couldn't share that", description: "Tap Share image to try again.", variant: "destructive" });
   };
   const copy = async () => {
     try {

@@ -51,17 +51,3 @@ export const CarPicker = ({
     })}
   </div>
 );
-
-// ─── CarBadge (used in view mode) ─────────────────────────────────────────────
-
-export const CarBadge = ({ car }: { car: CarOption }) => (
-  <span
-    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
-    style={{ backgroundColor: `${car.color}20`, color: car.color, border: `1px solid ${car.color}40` }}
-  >
-    {car.name}
-  </span>
-);
-
-// Keep CarSilhouette as a no-op export so any stale import doesn't break
-export const CarSilhouette = () => null;

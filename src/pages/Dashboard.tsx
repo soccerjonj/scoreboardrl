@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { getRankIcon } from "@/lib/rankIcons";
 import { tierTextClass } from "@/lib/rankColors";
+import { rankName } from "@/lib/rankNames";
 import AppLayout from "@/components/layout/AppLayout";
 import { isStandardGame } from "@/lib/gameModes";
 import GameList from "@/components/game/GameList";
@@ -57,11 +58,6 @@ type RankData = {
   rank_division:  RankDivision | null;
   mmr:            number | null;
 };
-
-const rankDisplayName = (tier: RankTier): string =>
-  tier === "unranked"
-    ? "Unranked"
-    : tier.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 
 const gameModeLabels: Record<GameMode, string> = {
   "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4",
@@ -271,7 +267,7 @@ const Dashboard = () => {
                       <img src={getRankIcon(tier)} alt="" className="w-14 h-14 object-contain shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className={cn("text-sm font-semibold", tierTextClass(tier))}>
-                          {rankDisplayName(tier)}{div && tier !== "unranked" ? ` · Div ${div}` : ""}
+                          {rankName(tier, div)}
                         </p>
                         <p className="font-mono text-4xl font-semibold tabular-nums tracking-tight leading-none mt-1">
                           {rank.mmr ?? "—"}
