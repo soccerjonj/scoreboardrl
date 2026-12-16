@@ -12,7 +12,7 @@ const UNIT: Record<string, string> = {
   "Biggest win": "goal margin",
 };
 
-export default function RecordsView({ rows }: { rows: Row[] }) {
+export default function RecordsView({ rows, title = "Personal bests" }: { rows: Row[]; title?: string }) {
   const recs = useMemo(() => records(rows), [rows]);
   // A record set in the most recent session (last 3h of play) gets flagged as new.
   const lastAt = rows[rows.length - 1]?.at ?? 0;
@@ -44,7 +44,7 @@ export default function RecordsView({ rows }: { rows: Row[] }) {
         <div className="mt-1 font-mono text-3xl font-medium">{hero.value.toLocaleString()}</div>
         {hero.at && <div className="text-2xs text-muted-foreground">{format(hero.at, "MMM d, yyyy")}</div>}
       </Panel>
-      <Section title="Personal bests">
+      <Section title={title}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {rest.map((r) => (
             <Panel key={r.label} className={cn("p-2.5", isNew(r.at) && "border-primary/50")}>

@@ -29,3 +29,14 @@ export function getSessionGames<T extends { id: string; played_at: string }>(gam
   }
   return games.filter((g) => ids.has(g.id));
 }
+
+/**
+ * When "today" began: 4am, not midnight, so a late night counts as one day and
+ * the games before midnight don't vanish while you're still playing.
+ */
+export function startOfToday(now = new Date()): number {
+  const start = new Date(now);
+  start.setHours(4, 0, 0, 0);
+  if (start > now) start.setDate(start.getDate() - 1);
+  return start.getTime();
+}

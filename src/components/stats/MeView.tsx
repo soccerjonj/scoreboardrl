@@ -39,33 +39,46 @@ type Props = {
   compareDays: number;
   /** Every game in any playlist, for counting a game's place in its session. */
   everyRows?: Row[];
+  /** Showing one day: totals, times on the chart, and nothing that a day can't unlock. */
+  today?: boolean;
 };
 
 /** Fewer games than this on either side and a "vs before" arrow is mostly luck. */
 const MIN_COMPARE = 10;
 
-export default function MeView({ rows, allRows, compareDays, everyRows }: Props) {
+export default function MeView({ rows, allRows, compareDays, everyRows, today }: Props) {
   const [metric, setMetric] = useState<MetricKey>("mmr");
   const s = useMemo(() => summarize(rows), [rows]);
+  // A day is too few games for an up or down arrow, so show your usual beside it:
+  // earlier games in the modes played today.
+  const usual = useMemo(() => {
+    if (!today || !rows.length) return null;
+    const modes = new Set(rows.map((r) => r.game.game_mode));
+    const before = allRows.filter((r) => r.at < rows[0].at && modes.has(r.game.game_mode));
+    return before.length >= MIN_COMPARE ? summarize(before) : null;
+  }, [today, rows, allRows]);
   const prev = useMemo(() => {
+    if (today) return null;
     const span = compareDays * 864e5;
     const now = Date.now();
     const p = allRows.filter((r) => r.at <= now - span && r.at > now - 2 * span);
     return p.length >= MIN_COMPARE && allRows.filter((r) => r.at > now - span).length >= MIN_COMPARE ? summarize(p) : null;
-  }, [allRows, compareDays]);
+  }, [allRows, compareDays, today]);
   const current = useMemo(() => summarize(allRows.filter((r) => r.at > Date.now() - compareDays * 864e5)), [allRows, compareDays]);
 
   const teamRows = useMemo(() => rows.filter((r) => r.teamSize > 1), [rows]);
   const style = playstyle(s.share, 1 / s.avgTeamSize);
 
   if (!rows.length) {
-    return <Panel className="py-8 text-center text-sm text-muted-foreground">No games in this range yet. Try a wider time range or another playlist.</Panel>;
+    return <Panel className="py-8 text-center text-sm text-muted-foreground">{today ? "No games today in this playlist yet." : "No games in this range yet. Try a wider time range or another playlist."}</Panel>;
   }
 
   return (
     <div className="space-y-6">
+      {today && <DayTotals rows={rows} />}
+
       {/* Playstyle */}
-      {teamRows.length >= 5 ? (
+      {today ? null : teamRows.length >= 5 ? (
         <Panel tone="primary">
           <div className="text-2xs text-muted-foreground">Your playstyle</div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2">
@@ -80,19 +93,19 @@ export default function MeView({ rows, allRows, compareDays, everyRows }: Props)
         <Locked title="Your playstyle" have={teamRows.length} need={5} what="team games" />
       )}
 
-      <TrendCard rows={rows} metric={metric} setMetric={setMetric} summary={s} />
+      <TrendCard rows={rows} metric={metric} setMetric={setMetric} summary={s} today={today} />
 
       {/* Per-game tiles */}
-      <Section title="Per game" aside={prev ? `last ${compareDays}d vs ${compareDays}d before` : undefined}>
+      <Section title="Per game" aside={prev ? `last ${compareDays}d vs ${compareDays}d before` : usual ? `usual is from ${usual.games} earlier games` : undefined}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {([
-            ["winRate", "Win rate", pct(s.winRate), prev && (current.winRate - prev.winRate) * 100, 0, "%"],
-            ["score", "Score", Math.round(s.perGame.score).toString(), prev && current.perGame.score - prev.perGame.score, 0, ""],
-            ["goals", "Goals", fmt(s.perGame.goals, 2), prev && current.perGame.goals - prev.perGame.goals, 2, ""],
-            ["assists", "Assists", fmt(s.perGame.assists, 2), prev && current.perGame.assists - prev.perGame.assists, 2, ""],
-            ["saves", "Saves", fmt(s.perGame.saves, 2), prev && current.perGame.saves - prev.perGame.saves, 2, ""],
-            ["mvpRate", "MVP", pct(s.mvpRate), prev && (current.mvpRate - prev.mvpRate) * 100, 0, "%"],
-          ] as const).map(([key, label, value, delta, digits, suffix]) => (
+            ["winRate", "Win rate", pct(s.winRate), prev && (current.winRate - prev.winRate) * 100, 0, "%", usual && pct(usual.winRate)],
+            ["score", "Score", Math.round(s.perGame.score).toString(), prev && current.perGame.score - prev.perGame.score, 0, "", usual && Math.round(usual.perGame.score).toString()],
+            ["goals", "Goals", fmt(s.perGame.goals, 2), prev && current.perGame.goals - prev.perGame.goals, 2, "", usual && fmt(usual.perGame.goals, 2)],
+            ["assists", "Assists", fmt(s.perGame.assists, 2), prev && current.perGame.assists - prev.perGame.assists, 2, "", usual && fmt(usual.perGame.assists, 2)],
+            ["saves", "Saves", fmt(s.perGame.saves, 2), prev && current.perGame.saves - prev.perGame.saves, 2, "", usual && fmt(usual.perGame.saves, 2)],
+            ["mvpRate", "MVP", pct(s.mvpRate), prev && (current.mvpRate - prev.mvpRate) * 100, 0, "%", usual && pct(usual.mvpRate)],
+          ] as const).map(([key, label, value, delta, digits, suffix, usually]) => (
             <button
               key={key}
               onClick={() => { setMetric(key); window.scrollTo({ top: 0, behavior: "smooth" }); }}
@@ -102,6 +115,7 @@ export default function MeView({ rows, allRows, compareDays, everyRows }: Props)
               <div className="mt-0.5 flex items-baseline justify-between">
                 <span className="font-mono text-base">{value}</span>
                 {prev && <Delta value={delta as number} digits={digits} suffix={suffix} />}
+                {usually && <span className="text-2xs text-muted-foreground">usually <span className="font-mono">{usually}</span></span>}
               </div>
             </button>
           ))}
@@ -137,23 +151,45 @@ export default function MeView({ rows, allRows, compareDays, everyRows }: Props)
         </Panel>
       </Section>
 
-      {rows.length >= 10 ? <ScoreSpread rows={rows} /> : <Locked title="Score spread" have={rows.length} need={10} />}
-      {rows.length >= 15 ? <WinConditionsCard rows={rows} /> : <Locked title="Your record when…" have={rows.length} need={15} />}
-      {rows.length >= 10 ? <CloseGamesCard rows={rows} /> : <Locked title="Close games" have={rows.length} need={10} />}
-      {rows.length >= 30 ? <HeatmapCard rows={rows} /> : <Locked title="Best time to play" have={rows.length} need={30} />}
-      {rows.length >= 15 ? <SessionCard rows={rows} everyRows={everyRows} /> : <Locked title="Game in session" have={rows.length} need={15} />}
+      {rows.length >= 10 ? <ScoreSpread rows={rows} /> : !today && <Locked title="Score spread" have={rows.length} need={10} />}
+      {rows.length >= 15 ? <WinConditionsCard rows={rows} /> : !today && <Locked title="Your record when…" have={rows.length} need={15} />}
+      {rows.length >= 10 ? <CloseGamesCard rows={rows} /> : !today && <Locked title="Close games" have={rows.length} need={10} />}
+      {today ? null : rows.length >= 30 ? <HeatmapCard rows={rows} /> : <Locked title="Best time to play" have={rows.length} need={30} />}
+      {today ? null : rows.length >= 15 ? <SessionCard rows={rows} everyRows={everyRows} /> : <Locked title="Game in session" have={rows.length} need={15} />}
     </div>
   );
 }
 
-function TrendCard({ rows, metric, setMetric, summary }: { rows: Row[]; metric: MetricKey; setMetric: (m: MetricKey) => void; summary: Summary }) {
+/** What a day adds up to, where averages of a few games say less. */
+function DayTotals({ rows }: { rows: Row[] }) {
+  return (
+    <Panel className="grid grid-cols-4 gap-2">
+      {(["goals", "assists", "saves", "shots"] as const).map((k) => (
+        <div key={k}>
+          <div className="font-mono text-2xl font-medium tabular-nums">{rows.reduce((n, r) => n + r.me[k], 0)}</div>
+          <div className="text-2xs capitalize text-muted-foreground">{k}</div>
+        </div>
+      ))}
+    </Panel>
+  );
+}
+
+function TrendCard({ rows, metric, setMetric, summary, today }: { rows: Row[]; metric: MetricKey; setMetric: (m: MetricKey) => void; summary: Summary; today?: boolean }) {
   const tracks = useMemo(() => mmrTracks(rows), [rows]);
   const [picked, setPicked] = useState<string | null>(null);
   const track = tracks.find((t) => t.key === picked) ?? tracks[0];
   const trackLabel = (t: (typeof tracks)[number]) => modeLabelOf({ game_mode: t.mode, game_type: t.gameType, tournament_type: t.rows[0].game.tournament_type });
   const data = useMemo(
-    () => series(metric === "mmr" ? track?.rows ?? [] : rows, metric).filter((d) => d.value != null).map((d) => ({ ...d, label: format(d.at, "MMM d") })),
-    [rows, metric, track]
+    () => {
+      const points = series(metric === "mmr" ? track?.rows ?? [] : rows, metric).filter((d) => d.value != null)
+        .map((d) => ({ ...d, label: format(d.at, today ? "h:mm a" : "MMM d") }));
+      // Start a day from the MMR you came in with, or its first game goes uncounted.
+      const opener = today && metric === "mmr" ? track?.rows[0].me : null;
+      return opener?.mmr != null && opener.mmr_change != null
+        ? [{ at: track!.rows[0].at - 1, value: opener.mmr - opener.mmr_change, label: "Start" }, ...points]
+        : points;
+    },
+    [rows, metric, track, today]
   );
   const isPct = metric === "winRate" || metric === "mvpRate";
   const first = data[0]?.value ?? 0;
@@ -191,7 +227,7 @@ function TrendCard({ rows, metric, setMetric, summary }: { rows: Row[]; metric: 
           </span>
           {data.length > 1 && (
             <span className="text-2xs text-muted-foreground">
-              {metric === "mmr" ? <Delta value={last - first} digits={0} /> : <>10-game rolling avg</>}
+              {metric === "mmr" ? <Delta value={last - first} digits={0} /> : <>{today ? "average so far" : "10-game rolling avg"}</>}
             </span>
           )}
         </div>

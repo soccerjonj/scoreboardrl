@@ -13,6 +13,7 @@ import { buildTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { toRows, type EGame } from "@/lib/statsEngine";
 import { fetchUserGames } from "@/lib/fetchGames";
 import type { GGame } from "@/lib/gameView";
+import { startOfToday } from "@/lib/session";
 import { inSeason, seasonAt, useSeasons } from "@/lib/seasons";
 import MeView from "@/components/stats/MeView";
 import SquadView, { type SquadFriend } from "@/components/stats/SquadView";
@@ -20,7 +21,7 @@ import RecordsView from "@/components/stats/RecordsView";
 
 type Tab = "me" | "squad" | "records";
 /** "season" is the current one; "s24" is a past one. */
-type Range = "season" | "30d" | "7d" | "all" | `s${number}`;
+type Range = "today" | "season" | "30d" | "7d" | "all" | `s${number}`;
 type Playlist = "all" | "1v1" | "2v2" | "3v3" | "other" | "any";
 
 type GameRow = EGame & { game_type: string; tournament_type: string | null };
@@ -144,7 +145,7 @@ const Stats = () => {
   const inRange = useMemo(() => {
     if (pastSeason) return (at: number) => inSeason(pastSeason, at);
     const now = Date.now();
-    const from = range === "7d" ? now - 7 * 864e5 : range === "30d" ? now - 30 * 864e5 : range === "season" ? seasonStart : 0;
+    const from = range === "today" ? startOfToday() : range === "7d" ? now - 7 * 864e5 : range === "30d" ? now - 30 * 864e5 : range === "season" ? seasonStart : 0;
     return (at: number) => at >= from;
   }, [range, seasonStart, pastSeason]);
   const rows = useMemo(() => allRows.filter((r) => inRange(r.at)), [allRows, inRange]);
@@ -174,7 +175,9 @@ const Stats = () => {
   if (authLoading || loading) return <PageSkeleton />;
   if (!user) return null;
 
-  const rangeLabel = pastSeason ? pastSeason.name : range === "season" ? (season?.name ?? "Season") : range === "all" ? "All time" : range.toUpperCase();
+  const today = range === "today";
+  const wins = rows.filter((r) => r.win).length;
+  const rangeLabel = today ? "Today" : pastSeason ? pastSeason.name : range === "season" ? (season?.name ?? "Season") : range === "all" ? "All time" : range.toUpperCase();
   const playlistLabel = PLAYLISTS.find((p) => p.v === playlist)!.label;
 
   return (
@@ -213,10 +216,10 @@ const Stats = () => {
       </div>
 
       <p className="text-2xs text-muted-foreground">
-        <span className="font-mono text-foreground">{rows.length}</span> games · {rangeLabel} · {playlistLabel}
+        <span className="font-mono text-foreground">{rows.length}</span> {rows.length === 1 ? "game" : "games"}{rows.length > 0 && <> · <span className="font-mono text-foreground">{wins}–{rows.length - wins}</span></>} · {rangeLabel} · {playlistLabel}
       </p>
 
-      {tab === "me" && <MeView rows={rows} allRows={pastSeason ? [] : allRows} compareDays={range === "7d" ? 7 : 30} everyRows={everyRows} />}
+      {tab === "me" && <MeView rows={rows} allRows={pastSeason ? [] : allRows} compareDays={range === "7d" ? 7 : 30} everyRows={everyRows} today={today} />}
       {tab === "squad" && (
         <SquadView
           rows={rows}
@@ -236,13 +239,14 @@ const Stats = () => {
           }}
         />
       )}
-      {tab === "records" && <RecordsView rows={rows} />}
+      {tab === "records" && <RecordsView rows={rows} title={today ? "Best of today" : undefined} />}
 
       <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
         <SheetContent side="bottom">
           <SheetHeader><SheetTitle>Filter stats</SheetTitle></SheetHeader>
           <div className="mt-4 space-y-5 pb-2">
             <FilterGroup label="Time range" value={range} onChange={(v) => setRange(v as Range)} options={[
+              { v: "today", label: "Today" },
               { v: "season", label: season?.name ?? "Season" },
               { v: "30d", label: "30 days" },
               { v: "7d", label: "7 days" },
@@ -251,7 +255,7 @@ const Stats = () => {
             ]} />
             <FilterGroup label="Playlist" value={playlist} onChange={(v) => setPlaylist(v as Playlist)} options={PLAYLISTS} />
             <button onClick={() => setFiltersOpen(false)} className="h-12 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground">
-              Show {rows.length} games
+              Show {rows.length} {rows.length === 1 ? "game" : "games"}
             </button>
           </div>
         </SheetContent>
