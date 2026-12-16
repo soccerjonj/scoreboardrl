@@ -43,3 +43,17 @@ export function parseRank(tier: unknown, division: unknown): ParsedRank | null {
   const div = division == null ? null : toNumber(String(division).trim().toLowerCase());
   return { rank_tier: full as Tier, rank_division: div ? ROMAN[div - 1] : null };
 }
+
+const steps = (r: ParsedRank) => TIERS.indexOf(r.rank_tier) * 4 + (r.rank_division ? ROMAN.indexOf(r.rank_division) : 0);
+const near = (a: ParsedRank, b: ParsedRank) => Math.abs(steps(a) - steps(b)) <= 2;
+
+/**
+ * The photo reader sometimes drops a numeral: "Diamond II, Division I" read as
+ * "Diamond I, Division I". One game doesn't move anybody that far, so when the
+ * badge beside their name still shows the saved tier, trust the badge.
+ */
+export function believableRank(read: ParsedRank, badge: ParsedRank | null, saved: ParsedRank | null): ParsedRank {
+  if (!saved || badge?.rank_tier !== saved.rank_tier || near(read, saved)) return read;
+  const sameTier = { rank_tier: saved.rank_tier, rank_division: read.rank_division };
+  return near(sameTier, saved) ? sameTier : saved;
+}

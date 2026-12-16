@@ -2,6 +2,9 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import { keepAppUpdated } from "./lib/appUpdate";
+
+keepAppUpdated();
 
 const RECOVERY_KEY = "vite_chunk_error_reloaded_at";
 const RECOVERY_TTL_MS = 30_000;

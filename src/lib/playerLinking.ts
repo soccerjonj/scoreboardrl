@@ -3,6 +3,16 @@ import { supabase } from "@/integrations/supabase/client";
 /** `%` and `_` are LIKE wildcards; names with underscores must match literally. */
 export const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
+/** Same name apart from one added, missing or changed letter. Short names are too easy to mix up. */
+export function oneLetterOff(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) < 8 || Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return Math.max(a.length, b.length) - i - j === 1;
+}
+
 type NamedProfile = { user_id: string; rl_account_name: string | null };
 
 /**
@@ -42,6 +52,13 @@ export async function lookupProfilesByPlayerNames(names: string[], actorId: stri
       if (data?.length === 1) found.set(key, data[0]);
     })
   );
+  // A friend whose name was read one letter off ("AnthofFN" for "AnthoFN").
+  const taken = new Set([...found.values()].map((p) => p.user_id));
+  for (const key of wanted.keys()) {
+    if (found.has(key)) continue;
+    const close = ((knownProfiles ?? []) as NamedProfile[]).filter((p) => !taken.has(p.user_id) && oneLetterOff(key, norm(p.rl_account_name ?? "")));
+    if (close.length === 1) { found.set(key, { ...close[0], rl_account_name: wanted.get(key)! }); taken.add(close[0].user_id); }
+  }
   return [...found.values()];
 }
 

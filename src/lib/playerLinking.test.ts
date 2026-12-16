@@ -27,3 +27,13 @@ it("links someone you don't know only when the name is theirs alone", async () =
   db.friend_requests = [];
   expect(await who("Kai")).toEqual([]);
 });
+
+it("recognises a friend whose name was read one letter off", async () => {
+  db.profiles.push({ user_id: "antho", rl_account_name: "TwitchAnthoFN" });
+  expect(await who("TwitchAnthofFN")).toEqual([]);
+  db.friend_requests.push({ sender_id: "me", receiver_id: "antho", status: "accepted" });
+  expect(await lookupProfilesByPlayerNames(["TwitchAnthofFN"], "me")).toEqual([{ user_id: "antho", rl_account_name: "TwitchAnthofFN" }]);
+  // Not when they're already in the game under their real name, and not for short names.
+  expect(await who("TwitchAnthofFN", "TwitchAnthoFN")).toEqual(["antho"]);
+  expect(await who("Kaj")).toEqual([]);
+});

@@ -29,7 +29,7 @@ import type { LinkGameResult, RoundKey } from "@/hooks/useTournamentSession";
 import type { RoundResult } from "@/components/tournament/BracketTree";
 import type { Database } from "@/integrations/supabase/types";
 import { STANDARD_MODES } from "@/lib/gameModes";
-import { parseRank } from "@/lib/parsedRank";
+import { believableRank, parseRank } from "@/lib/parsedRank";
 import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
 import { compressImageForStorage } from "@/lib/imageCompress";
 import { screenshotsEnabled } from "@/lib/appConfig";
@@ -213,6 +213,8 @@ const LogGame = () => {
   const [currentRank, setCurrentRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
   // Rank parsed directly from the scoreboard — more accurate than shiftRank inference
   const [parsedNewRank, setParsedNewRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
+  // The badge beside my name, until it has been used to check the rank above.
+  const badgeToCheck = useRef<ReturnType<typeof parseRank>>(null);
   const [mmr, setMmr] = useState<number | null>(null);
   const [mmrChange, setMmrChange] = useState<number | null>(null);
   const [conflictGame, setConflictGame] = useState<GameWithPlayers | null>(null);
@@ -288,6 +290,10 @@ const LogGame = () => {
   // the user's stored rank. This fires when either becomes available (handles async fetch).
   useEffect(() => {
     if (!parsedNewRank || !currentRank) return;
+    const badge = badgeToCheck.current;
+    badgeToCheck.current = null; // once only: a rank picked by hand is never changed
+    const believed = badge ? believableRank(parsedNewRank, badge, currentRank) : parsedNewRank;
+    if (believed !== parsedNewRank) { setParsedNewRank(believed); return; }
     setDivisionChange(compareRanks(currentRank, parsedNewRank));
   }, [parsedNewRank?.rank_tier, parsedNewRank?.rank_division, currentRank?.rank_tier, currentRank?.rank_division]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -336,6 +342,7 @@ const LogGame = () => {
     const userPlayer = rlName
       ? data.players.find((p) => p.name.trim().toLowerCase() === rlName.trim().toLowerCase())
       : undefined;
+    badgeToCheck.current = parseRank(userPlayer?.rank_tier, userPlayer?.rank_division);
     setMeName(userPlayer?.name ?? null);
     setNotInGame(false);
     if (userPlayer) {
