@@ -1,406 +1,213 @@
-import { lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
-import PageSkeleton from "@/components/layout/PageSkeleton";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { cn } from "@/lib/utils";
-import { Camera, Plus, ChevronRight, Info } from "lucide-react";
-import TournamentBannerCard from "@/components/tournament/TournamentBannerCard";
-
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
-import { useToast } from "@/hooks/use-toast";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { getRankIcon } from "@/lib/rankIcons";
-import { tierTextClass } from "@/lib/rankColors";
-import { rankName } from "@/lib/rankNames";
-import AppLayout from "@/components/layout/AppLayout";
-import { isStandardGame } from "@/lib/gameModes";
-import GameList from "@/components/game/GameList";
-import { fetchUserGames } from "@/lib/fetchGames";
-import { headlineRange, inSeason, useSeasons } from "@/lib/seasons";
-import RecapCard from "@/components/recap/RecapCard";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Camera, ChevronRight } from "lucide-react";
 import SeasonCountdownCard from "@/components/dashboard/SeasonCountdownCard";
+import SessionCard from "@/components/dashboard/SessionCard";
+import GameList from "@/components/game/GameList";
+import PageSkeleton from "@/components/layout/PageSkeleton";
+import TournamentBannerCard from "@/components/tournament/TournamentBannerCard";
+import { buttonVariants } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchUserGames } from "@/lib/fetchGames";
+import { groupSessions, modeName, viewGame, type GGame } from "@/lib/gameView";
+import { cardRows, type CardRank } from "@/lib/playerCard";
+import { buildTarget } from "@/lib/playerMatch";
+import { tierTextClass } from "@/lib/rankColors";
+import { getRankIcon } from "@/lib/rankIcons";
+import { rankName } from "@/lib/rankNames";
+import { headlineRange, inSeason, useSeasons } from "@/lib/seasons";
+import { SESSION_GAP_MS } from "@/lib/session";
+import { buildSessionRecap } from "@/lib/sessionRecap";
+import { summarize, toRows, winConditions } from "@/lib/statsEngine";
+import { cn } from "@/lib/utils";
 
 // Drawing the image needs a library nobody should wait for on Home.
 const RecapSheet = lazy(() => import("@/components/recap/RecapSheet"));
 
-// ─── CountUp component ────────────────────────────────────────────────────────
-const CountUp = ({ to, decimals = 0, suffix = "", duration = 700 }: { to: number; decimals?: number; suffix?: string; duration?: number }) => {
-  const [val, setVal] = useState(0);
-  const rafRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    const start = performance.now();
-    const step = (now: number) => {
-      const p = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
-      setVal(parseFloat((eased * to).toFixed(decimals)));
-      if (p < 1) rafRef.current = requestAnimationFrame(step);
-    };
-    rafRef.current = requestAnimationFrame(step);
-    return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [to, decimals, duration]);
-  return <>{val.toFixed(decimals)}{suffix}</>;
-};
-
-type GameMode     = Database["public"]["Enums"]["game_mode"];
-type RankTier     = Database["public"]["Enums"]["rank_tier"];
-type RankDivision = Database["public"]["Enums"]["rank_division"];
-type GamePlayerRow = Database["public"]["Tables"]["game_players"]["Row"];
-type GameRow       = Database["public"]["Tables"]["games"]["Row"];
-type GameWithPlayers = GameRow & { game_players: GamePlayerRow[] };
-
-type RankData = {
-  game_mode:      GameMode;
-  rank_tier:      RankTier;
-  rank_division:  RankDivision | null;
-  mmr:            number | null;
-};
-
-const gameModeLabels: Record<GameMode, string> = {
-  "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4",
-  "rumble_3v3": "Rumble", "hoops_2v2": "Hoops", "snowday_3v3": "Snow Day",
-  "dropshot_3v3": "Dropshot", "heatseeker_2v2": "Heatseeker",
-};
-const normalizeName  = (v?: string | null) => v?.trim().toLowerCase() ?? "";
-
+const EXAMPLE = [952, 961, 970, 958, 967, 976, 985].map((mmr, i) => ({ id: String(i), mmr, win: i !== 3 }));
+const MAIN = ["2v2", "3v3", "1v1"];
 
 const Dashboard = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
+  const { current: season } = useSeasons();
 
-  const [loading, setLoading]             = useState(true);
-  const [ranks, setRanks]                 = useState<RankData[]>([]);
-  const [games, setGames]                 = useState<GameWithPlayers[]>([]);
-
-  const [heroMode, setHeroMode] = useState<GameMode | null>(null);
-  const [rlName, setRlName]               = useState<string | null>(null);
-  const [showContribInfo, setShowContribInfo] = useState(false);
-  const [friendIds, setFriendIds]             = useState<Set<string>>(new Set());
-  const [recapOf, setRecapOf]                 = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [ranks, setRanks] = useState<CardRank[]>([]);
+  const [games, setGames] = useState<GGame[]>([]); // newest first
+  const [rlName, setRlName] = useState<string | null>(null);
+  const [friendIds, setFriendIds] = useState<Set<string>>(new Set());
+  const [recapOf, setRecapOf] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [user, authLoading, navigate]);
 
+  const userId = user?.id;
   useEffect(() => {
-    if (!user) return;
-    const load = async () => {
+    if (!userId) return;
+    let gone = false;
+    (async () => {
       setLoading(true);
       try {
-        const [profileRes, ranksRes, friendsRes] = await Promise.all([
-          supabase.from("profiles").select("rl_account_name, username").eq("user_id", user.id).single(),
-          supabase.from("ranks").select("game_mode, rank_tier, rank_division, mmr").eq("user_id", user.id).eq("game_type", "competitive"),
-          supabase.from("friend_requests").select("sender_id, receiver_id").eq("status", "accepted").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`),
+        const [profile, rankRows, links, loaded] = await Promise.all([
+          supabase.from("profiles").select("rl_account_name").eq("user_id", userId).single(),
+          supabase.from("ranks").select("game_mode, rank_tier, rank_division, mmr").eq("user_id", userId).eq("game_type", "competitive"),
+          supabase.from("friend_requests").select("sender_id, receiver_id").eq("status", "accepted").or(`sender_id.eq.${userId},receiver_id.eq.${userId}`),
+          fetchUserGames(userId),
         ]);
-
-        if (profileRes.error) throw profileRes.error;
-        if (ranksRes.error)   throw ranksRes.error;
-
-        const friendIdSet = new Set<string>();
-        (friendsRes.data || []).forEach((r) => {
-          const fid = r.sender_id === user.id ? r.receiver_id : r.sender_id;
-          if (fid) friendIdSet.add(fid);
-        });
-        setFriendIds(friendIdSet);
-
-        const loadedGames = await fetchUserGames<GameWithPlayers>(user.id);
-
-        setRlName(profileRes.data?.rl_account_name ?? null);
-        setRanks((ranksRes.data || []) as RankData[]);
-        setGames(loadedGames);
-      } catch (err: any) {
-        toast({ title: "Failed to load", description: err.message, variant: "destructive" });
+        if (profile.error) throw profile.error;
+        if (rankRows.error) throw rankRows.error;
+        if (gone) return;
+        setRlName(profile.data?.rl_account_name ?? null);
+        setRanks((rankRows.data ?? []).map((r) => ({ mode: r.game_mode, tier: r.rank_tier, division: r.rank_division, mmr: r.mmr })));
+        setFriendIds(new Set((links.data ?? []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id))));
+        setGames(loaded);
+      } catch (err) {
+        if (!gone) toast({ title: "Couldn't load your games", description: (err as Error).message, variant: "destructive" });
       } finally {
-        setLoading(false);
+        if (!gone) setLoading(false);
       }
-    };
-    load();
-  }, [user, toast]);
+    })();
+    return () => { gone = true; };
+  }, [userId, toast]);
 
-  const userTarget = useMemo(() => {
-    const names = [normalizeName(rlName)].filter(Boolean);
-    return { userId: user?.id, names };
-  }, [user?.id, rlName]);
+  const me = useMemo(() => buildTarget(userId, [rlName]), [userId, rlName]);
 
-  // Standard games (ranked 1v1/2v2/3v3 and Soccar tournaments). Somebody who has
-  // only played casual or extra modes so far sees those instead of zeros.
-  const countedGames = useMemo(() => {
-    const standard = games.filter((g) => isStandardGame(g as any));
-    return standard.length ? standard : games;
-  }, [games]);
-  const { current: season } = useSeasons();
-  const range = headlineRange(countedGames.map((g) => g.played_at), season);
-  const rangeGames = useMemo(
-    () => (range === "season" ? countedGames.filter((g) => inSeason(season!, g.played_at)) : countedGames),
-    [countedGames, range, season]
-  );
-
-  // ── Quick stats ─────────────────────────────────────────────────────────────
-  const quickStats = useMemo(() => {
-    let totalGames = 0, wins = 0, totalScore = 0, totalGoals = 0, mvps = 0;
-    let totalContrib = 0, contribGames = 0;
-    const results: string[] = [];
-    rangeGames.forEach((game) => {
-      const userRow = game.game_players?.find(
-        (p) => (userTarget.userId && p.user_id === userTarget.userId) || userTarget.names.includes(normalizeName(p.player_name))
-      );
-      if (!userRow) return;
-      totalGames++;
-      if (game.result === "win") wins++;
-      totalScore += userRow.score;
-      totalGoals += userRow.goals;
-      if (userRow.is_mvp) mvps++;
-      const ts = game.game_mode === "1v1" ? 1 : (game.game_mode === "2v2" || game.game_mode === "hoops_2v2" || game.game_mode === "heatseeker_2v2") ? 2 : 3;
-      const cs = userRow.contribution_score ?? 0;
-      if (cs > 0 && ts > 1) { totalContrib += cs * ts; contribGames++; }
-      results.push(game.result);
-    });
-
-    // Current streak: direction + consecutive count from most recent game
-    let currentStreakCount = 0;
-    let currentStreakType: "win" | "loss" | null = null;
-    if (results.length > 0) {
-      currentStreakType = results[0] === "win" ? "win" : "loss";
-      for (const r of results) {
-        if (r === currentStreakType) currentStreakCount++;
-        else break;
-      }
-    }
-
+  const session = useMemo(() => {
+    const latest = groupSessions(games, me)[0];
+    if (!latest) return null;
+    const played = [...latest.games].reverse();
+    const recap = buildSessionRecap(games, latest.games[0].id, me);
+    const main = recap?.mmr?.mode;
     return {
-      totalGames,
-      wins,
-      winRate:     totalGames ? Math.round((wins / totalGames) * 100) : 0,
-      avgScore:    totalGames ? Math.round(totalScore / totalGames) : 0,
-      goalsPerGame: totalGames ? totalGoals / totalGames : 0,
-      mvpRate:     totalGames ? Math.round((mvps / totalGames) * 100) : 0,
-      currentStreakCount,
-      currentStreakType,
-      avgContributionScore: contribGames ? totalContrib / contribGames : null,
+      key: latest.games[0].id,
+      day: latest.label,
+      startAt: played[0].played_at,
+      live: Date.now() - Date.parse(latest.games[0].played_at) < SESSION_GAP_MS,
+      games: played.map((g) => ({ id: g.id, win: g.result === "win", mmr: g.game_type === "competitive" && g.game_mode === main ? viewGame(g, me).me?.mmr ?? null : null })),
+      mmr: recap?.mmr ? { net: recap.mmr.net, mode: modeName(recap.mmr.mode) } : null,
+      headline: recap?.headline ?? null,
+      mate: recap?.people[1]?.name ?? null,
     };
-  }, [rangeGames, userTarget]);
+  }, [games, me]);
 
-  const recentStreak = useMemo(
-    () => countedGames.slice(0, 5).map((g) => (g.result === "win" ? "W" : "L")),
-    [countedGames]
-  );
+  // The same games and range every other screen's headline numbers use.
+  const numbers = useMemo(() => {
+    const rows = cardRows(toRows([...games].reverse().map((g) => ({ ...g, game_players: g.game_players.map((p) => ({ ...p, team: p.team ?? "" })) })), me));
+    const range = headlineRange(rows.map((r) => r.at), season);
+    const used = range === "season" ? rows.filter((r) => inSeason(season!, r.at)) : rows;
+    const s = summarize(used);
+    const tip = winConditions(used).find((c) => c.clear && c.winRate > s.winRate);
+    return { ...s, title: range === "season" ? season!.name : "All time", tip };
+  }, [games, me, season]);
 
-  if (authLoading || loading) {
+  if (authLoading || loading) return <PageSkeleton />;
+  if (!user) return null;
+
+  if (!games.length) {
     return (
-      <AppLayout>
-        <PageSkeleton />
-      </AppLayout>
+      <div className="mx-auto max-w-lg space-y-5 pb-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Log your first game</h1>
+          <p className="mt-1.5 text-muted-foreground">Take a photo of the scoreboard after a match. We read everyone's numbers, and you check them.</p>
+        </div>
+        <div className="space-y-2">
+          <Link to="/log-game" className={cn(buttonVariants({ size: "lg" }), "w-full")}><Camera className="h-5 w-5" /> Snap a scoreboard</Link>
+          <p className="text-center text-sm text-muted-foreground">Have photos already? Add a whole night at once.</p>
+        </div>
+        <div className="space-y-2 pt-2">
+          <h2 className="text-base font-semibold">What you'll get</h2>
+          <SessionCard example live={false} day="A good night" startAt={new Date().toISOString()} games={EXAMPLE} mmr={{ net: 43, mode: "2v2" }} headline="Six wins out of seven" mate={null} />
+        </div>
+      </div>
     );
   }
 
-  if (!user) return null;
+  const shownRanks = MAIN.map((m) => ranks.find((r) => r.mode === m)).filter((r): r is CardRank => !!r && (r.tier !== "unranked" || r.mmr != null));
 
   return (
-    <AppLayout>
-      <div className="space-y-6">
-        {/* Greeting — the Log button lives in the tab bar on mobile */}
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">{games.length === 0 ? "Welcome" : "Welcome back"}</p>
-            <h1 className="text-2xl font-semibold tracking-tight truncate">{rlName ?? "Player"}</h1>
-          </div>
-          <Link to="/log-game" className="hidden md:block">
-            <Button className="gap-2">
-              <Plus className="w-4 h-4" />
-              Log game
-            </Button>
+    <div className="pb-4">
+      <h1 className="sr-only">Home</h1>
+      <div className="grid gap-6 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-8">
+        <div className="space-y-3 md:sticky md:top-20 md:self-start">
+          {session && <SessionCard {...session} onRecap={() => setRecapOf(session.key)} />}
+
+          {shownRanks.length > 0 ? (
+            <Link to="/stats" aria-label="Your ranks. Open stats" className="grid divide-x divide-border rounded-xl border border-border bg-card hover:bg-secondary" style={{ gridTemplateColumns: `repeat(${shownRanks.length}, minmax(0, 1fr))` }}>
+              {shownRanks.map((r) => (
+                <span key={r.mode} className="flex flex-col items-center px-1 py-3 text-center">
+                  <span className="text-xs text-muted-foreground">{r.mode}</span>
+                  <img src={getRankIcon(r.tier)} alt="" className="my-1 h-11 w-11 object-contain" />
+                  <span className="font-mono text-xl font-semibold leading-tight">{r.mmr?.toLocaleString("en-US") ?? "–"}</span>
+                  <span className={cn("text-2xs font-medium", tierTextClass(r.tier))}>{rankName(r.tier, r.division)}</span>
+                </span>
+              ))}
+            </Link>
+          ) : (
+            <Link to="/profile" className="flex h-12 items-center justify-between rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-secondary">
+              Add your rank to track MMR <ChevronRight aria-hidden className="h-4 w-4 text-muted-foreground" />
+            </Link>
+          )}
+
+          <Link to="/stats" className="block rounded-xl border border-border bg-card px-4 py-3 hover:bg-secondary">
+            <span className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{numbers.title} · {numbers.games} {numbers.games === 1 ? "game" : "games"}</span>
+              <ChevronRight aria-hidden className="h-4 w-4" />
+            </span>
+            <span className="mt-1.5 grid grid-cols-4 gap-2">
+              {[
+                { label: "Win rate", value: `${Math.round(numbers.winRate * 100)}%` },
+                { label: "Avg score", value: String(Math.round(numbers.perGame.score)) },
+                { label: "Goals", value: numbers.perGame.goals.toFixed(1) },
+                { label: "Saves", value: numbers.perGame.saves.toFixed(1) },
+              ].map((n) => (
+                <span key={n.label}>
+                  <span className="block font-mono text-lg font-semibold leading-tight">{n.value}</span>
+                  <span className="block text-2xs text-muted-foreground">{n.label}</span>
+                </span>
+              ))}
+            </span>
+            {numbers.tip && (
+              <span className="mt-2.5 block border-t border-border pt-2.5 text-sm">
+                You win <span className="font-mono font-semibold text-win">{Math.round(numbers.tip.winRate * 100)}%</span> when {numbers.tip.label.replace(/^You/, "you")}.
+              </span>
+            )}
           </Link>
+
+          <SeasonCountdownCard />
+          <TournamentBannerCard />
         </div>
 
-        {games.length === 0 ? (
-          /* First run: one job — log a game */
-          <Card className="overflow-hidden">
-            <CardContent className="p-6 space-y-5">
-              <div className="w-12 h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
-                <Camera className="w-6 h-6" />
-              </div>
-              <div>
-                <h2 className="text-xl font-semibold tracking-tight">Log your first game</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Finish a match, snap the scoreboard, and we'll pull everyone's stats. Your trends, streaks and
-                  contribution score build from there.
-                </p>
-              </div>
-              <ol className="space-y-2 text-sm">
-                {["Take a photo of the post-match scoreboard", "Check the numbers", "Save. That's it"].map((t, i) => (
-                  <li key={t} className="flex items-center gap-3">
-                    <span className="w-6 h-6 shrink-0 rounded-full bg-secondary border border-border flex items-center justify-center font-mono text-xs">{i + 1}</span>
-                    {t}
-                  </li>
-                ))}
-              </ol>
-              <Link to="/log-game" className="block">
-                <Button size="lg" className="w-full gap-2">
-                  <Camera className="w-5 h-5" /> Snap a scoreboard
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        ) : (
-          (() => {
-            const modes = (["1v1", "2v2", "3v3"] as GameMode[]).filter((m) => ranks.some((r) => r.game_mode === m));
-            const preferred = (["2v2", "3v3", "1v1"] as GameMode[]).find((m) => ranks.find((r) => r.game_mode === m && r.mmr != null)) ?? modes[0];
-            const mode = heroMode && modes.includes(heroMode) ? heroMode : preferred;
-            const rank = ranks.find((r) => r.game_mode === mode);
-            const tier = rank?.rank_tier ?? "unranked";
-            const div = rank?.rank_division;
-            const streak = quickStats.currentStreakCount > 0
-              ? `${quickStats.currentStreakCount}${quickStats.currentStreakType === "win" ? "W" : "L"}`
-              : "—";
-
-            return (
-              <Card>
-                <CardContent className="p-5 space-y-5">
-                  {/* Rank + MMR */}
-                  {rank ? (
-                    <div className="flex items-center gap-4">
-                      <img src={getRankIcon(tier)} alt="" className="w-14 h-14 object-contain shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <p className={cn("text-sm font-semibold", tierTextClass(tier))}>
-                          {rankName(tier, div)}
-                        </p>
-                        <p className="font-mono text-4xl font-semibold tabular-nums tracking-tight leading-none mt-1">
-                          {rank.mmr ?? "—"}
-                          <span className="text-sm font-sans font-medium text-muted-foreground ml-1.5">MMR</span>
-                        </p>
-                      </div>
-                      {modes.length > 1 && (
-                        <div className="flex flex-col gap-1 shrink-0" role="tablist" aria-label="Playlist">
-                          {modes.map((m) => (
-                            <button
-                              key={m}
-                              role="tab"
-                              aria-selected={m === mode}
-                              onClick={() => setHeroMode(m)}
-                              className={cn(
-                                "h-8 px-2.5 rounded-md font-mono text-xs transition-colors",
-                                m === mode ? "bg-secondary text-foreground border border-border" : "text-muted-foreground hover:text-foreground"
-                              )}
-                            >
-                              {gameModeLabels[m]}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <Link to="/profile" className="flex items-center justify-between rounded-lg border border-dashed border-border px-4 h-12 text-sm text-muted-foreground hover:text-foreground">
-                      Add your rank to track MMR <ChevronRight className="w-4 h-4" />
-                    </Link>
-                  )}
-
-                  {/* Form */}
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground mr-1.5">Last {recentStreak.length}</span>
-                    {recentStreak.map((r, i) => (
-                      <span
-                        key={i}
-                        aria-label={r === "W" ? "Win" : "Loss"}
-                        className={cn(
-                          "w-7 h-7 rounded-md flex items-center justify-center font-mono text-xs font-semibold",
-                          r === "W" ? "bg-win/15 text-win" : "bg-loss/15 text-loss"
-                        )}
-                      >
-                        {r}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Key numbers */}
-                  <div>
-                    <p className="mb-2 text-xs text-muted-foreground">
-                      {range === "season" ? season!.name : "All time"} · <span className="font-mono">{quickStats.totalGames}</span> {quickStats.totalGames === 1 ? "game" : "games"}
-                    </p>
-                    <div className="grid grid-cols-4 divide-x divide-border rounded-lg bg-secondary border border-border">
-                      {[
-                        { label: "Win rate", value: `${quickStats.winRate}%` },
-                        { label: "Avg score", value: String(quickStats.avgScore) },
-                        { label: "Streak", value: streak, cls: quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "" },
-                        { label: "Contrib", value: quickStats.avgContributionScore !== null ? String(Math.round(quickStats.avgContributionScore)) : "—", info: true },
-                      ].map((s) => (
-                        <div key={s.label} className="px-2 py-3 text-center">
-                          <p className={cn("font-mono text-lg font-semibold tabular-nums leading-none", s.cls)}>{s.value}</p>
-                          {s.info ? (
-                            <button onClick={() => setShowContribInfo(true)} className="text-2xs text-muted-foreground mt-1.5 inline-flex items-center gap-0.5 hover:text-foreground">
-                              {s.label} <Info className="w-3 h-3" />
-                            </button>
-                          ) : (
-                            <p className="text-2xs text-muted-foreground mt-1.5">{s.label}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })()
-        )}
-
-        <TournamentBannerCard />
-        <SeasonCountdownCard />
-
-        <RecapCard games={games} subject={userTarget} onOpen={setRecapOf} />
-
-        {/* Recent games */}
-        <div>
+        <section className="min-w-0">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-lg font-semibold">Recent games</h2>
-            {games.length > 0 && (
-              <Link to="/games" className="text-xs text-muted-foreground hover:text-foreground">See all {games.length}</Link>
-            )}
+            <Link to="/games" className="-my-2 py-2 text-sm text-muted-foreground hover:text-foreground">See all {games.length}</Link>
           </div>
           <GameList
             games={games}
-            subject={userTarget}
+            subject={me}
             limit={8}
             colorOf={(p) => (p.user_id && friendIds.has(p.user_id) ? "hsl(var(--tier-platinum))" : null)}
             rlName={rlName}
             openGameId={searchParams.get("game")}
-            onGameChange={(g) => setGames((prev) => prev.map((x) => (x.id === g.id ? (g as GameWithPlayers) : x)))}
+            onGameChange={(g) => setGames((prev) => prev.map((x) => (x.id === g.id ? g : x)))}
             onGameRemoved={(id) => setGames((prev) => prev.filter((x) => x.id !== id))}
-            empty={<p className="py-6 text-center text-sm text-muted-foreground">Your games will show up here.</p>}
+            onRecap={setRecapOf}
           />
-        </div>
+        </section>
       </div>
 
       {recapOf && (
         <Suspense fallback={null}>
-          <RecapSheet gameId={recapOf} onClose={() => setRecapOf(null)} games={games} subject={userTarget} rlName={rlName} />
+          <RecapSheet gameId={recapOf} onClose={() => setRecapOf(null)} games={games} subject={me} rlName={rlName} />
         </Suspense>
       )}
-
-      <Dialog open={showContribInfo} onOpenChange={setShowContribInfo}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
-          <DialogHeader>
-            <DialogTitle>Contribution Score</DialogTitle>
-            <DialogDescription asChild>
-              <div className="space-y-3 text-sm text-muted-foreground pt-1">
-                <p>
-                  Measures how much you contributed relative to your teammates — based on score, goals, assists, and saves. Normalized so <span className="font-semibold text-foreground">equal contribution = 100</span> in every game mode.
-                </p>
-                <div className="space-y-1.5 rounded-lg bg-muted/30 p-3">
-                  <div className="flex justify-between"><span className="font-semibold text-foreground">{">"} 100</span><span>carried more than your share</span></div>
-                  <div className="flex justify-between"><span className="font-semibold text-foreground">100</span><span>pulled your exact weight</span></div>
-                  <div className="flex justify-between"><span className="font-semibold text-foreground">{"<"} 100</span><span>teammates covered your slack</span></div>
-                </div>
-                <p className="text-xs">Not shown in 1v1 — no teammates to compare against.</p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
-    </AppLayout>
+    </div>
   );
 };
 
