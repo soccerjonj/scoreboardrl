@@ -32,6 +32,8 @@ type Props = {
   empty?: React.ReactNode;
   /** Given seasons (newest first), put a heading where each one begins. */
   seasons?: Season[];
+  /** Offer a recap of each session, given one of its games. */
+  onRecap?: (gameId: string) => void;
 };
 
 /** The season a session was played in, from its newest game. */
@@ -40,7 +42,7 @@ const seasonName = (seasons: Season[], s: { games: GGame[] }) =>
 
 export default function GameList({
   games, subject, subjectLabel, limit, grouped = true, colorOf, history, averages, readOnly, rlName,
-  onGameChange, onGameRemoved, openGameId, empty, seasons,
+  onGameChange, onGameRemoved, openGameId, empty, seasons, onRecap,
 }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   /** A linked game that isn't in the list: a tag that hasn't been accepted yet, or an old one. */
@@ -114,6 +116,9 @@ export default function GameList({
                   <span className={cn("font-mono", s.wins >= s.losses ? "text-win" : "text-loss")}>{s.wins}–{s.losses}</span>
                   {s.mmr != null && s.mmr !== 0 && (
                     <> · <span className={cn("font-mono", s.mmr > 0 ? "text-win" : "text-loss")}>{s.mmr > 0 ? "+" : "−"}{Math.abs(s.mmr)}</span></>
+                  )}
+                  {onRecap && s.games.length > 1 && (
+                    <button type="button" onClick={() => onRecap(s.key)} className="-my-2 ml-1 py-2 pl-2 text-xs font-medium text-primary">Recap</button>
                   )}
                 </span>
               </div>

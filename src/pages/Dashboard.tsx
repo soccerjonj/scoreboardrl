@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -18,9 +18,11 @@ import AppLayout from "@/components/layout/AppLayout";
 import { isStandardGame } from "@/lib/gameModes";
 import GameList from "@/components/game/GameList";
 import { fetchUserGames } from "@/lib/fetchGames";
-import SessionSummaryBanner from "@/components/dashboard/SessionSummaryBanner";
+import RecapCard from "@/components/recap/RecapCard";
 import SeasonCountdownCard from "@/components/dashboard/SeasonCountdownCard";
-import type { FriendProfileInfo } from "@/lib/sessionSummary";
+
+// Drawing the image needs a library nobody should wait for on Home.
+const RecapSheet = lazy(() => import("@/components/recap/RecapSheet"));
 
 // ─── CountUp component ────────────────────────────────────────────────────────
 const CountUp = ({ to, decimals = 0, suffix = "", duration = 700 }: { to: number; decimals?: number; suffix?: string; duration?: number }) => {
@@ -82,8 +84,7 @@ const Dashboard = () => {
   const [rlName, setRlName]               = useState<string | null>(null);
   const [showContribInfo, setShowContribInfo] = useState(false);
   const [friendIds, setFriendIds]             = useState<Set<string>>(new Set());
-  // Profile lookup map for the Session Summary's "Played With" section
-  const [friendProfiles, setFriendProfiles]   = useState<Map<string, FriendProfileInfo>>(new Map());
+  const [recapOf, setRecapOf]                 = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
@@ -109,24 +110,6 @@ const Dashboard = () => {
           if (fid) friendIdSet.add(fid);
         });
         setFriendIds(friendIdSet);
-
-        // Fetch friend profile info (display name + avatar) so the Session
-        // Summary card can render rich "Played With" rows. Fire-and-forget;
-        // missing entries fall back to the player_name from the game row.
-        if (friendIdSet.size > 0) {
-          const { data: friendProfileRows } = await supabase
-            .from("profiles")
-            .select("user_id, username, rl_account_name, avatar_url")
-            .in("user_id", Array.from(friendIdSet));
-          const map = new Map<string, FriendProfileInfo>();
-          (friendProfileRows ?? []).forEach((p: any) => {
-            map.set(p.user_id, {
-              displayName: p.rl_account_name ?? p.username ?? "Friend",
-              avatarUrl: p.avatar_url ?? null,
-            });
-          });
-          setFriendProfiles(map);
-        }
 
         const loadedGames = await fetchUserGames<GameWithPlayers>(user.id);
 
@@ -359,15 +342,7 @@ const Dashboard = () => {
         <TournamentBannerCard />
         <SeasonCountdownCard />
 
-        {/* Session Summary — appears when the current play session (games
-            within 3h of each other) has ≥2 logged games. Dismissible per-
-            game so it doesn't nag during a long session. */}
-        <SessionSummaryBanner
-          games={games}
-          userTarget={userTarget}
-          friendProfiles={friendProfiles}
-          rlName={rlName}
-        />
+        <RecapCard games={games} subject={userTarget} onOpen={setRecapOf} />
 
         {/* Recent games */}
         <div>
@@ -390,6 +365,12 @@ const Dashboard = () => {
           />
         </div>
       </div>
+
+      {recapOf && (
+        <Suspense fallback={null}>
+          <RecapSheet gameId={recapOf} onClose={() => setRecapOf(null)} games={games} subject={userTarget} rlName={rlName} />
+        </Suspense>
+      )}
 
       <Dialog open={showContribInfo} onOpenChange={setShowContribInfo}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">

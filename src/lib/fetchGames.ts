@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { GGame } from "@/lib/gameView";
 
 export const GAME_COLUMNS =
-  "id, played_at, game_mode, game_type, tournament_type, result, created_at, created_by, division_change, screenshot_url, tournament_games(tournament_id), game_players (id, user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score, mmr, mmr_change, submission_status, submitted_by, created_at, game_id)";
+  "id, played_at, game_mode, game_type, tournament_type, result, created_at, created_by, division_change, screenshot_url, tournament_games(tournament_id, round, game_number), game_players (id, user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score, mmr, mmr_change, rank_tier, rank_division, submission_status, submitted_by, created_at, game_id)";
 
 /** The API returns at most this many rows per request. */
 const PAGE = 1000;

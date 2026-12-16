@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ import { buildTarget } from "@/lib/playerMatch";
 import { isStandardGame } from "@/lib/gameModes";
 import type { GGame } from "@/lib/gameView";
 import { seasonAt, useSeasons } from "@/lib/seasons";
+
+const RecapSheet = lazy(() => import("@/components/recap/RecapSheet"));
 
 type Result = "all" | "win" | "loss";
 type Mode = "all" | "1v1" | "2v2" | "3v3" | "other";
@@ -32,6 +34,7 @@ export default function Games() {
   const [season, setSeason] = useState<number | "all">("all");
   const { seasons } = useSeasons();
   const [limit, setLimit] = useState(PAGE);
+  const [recapOf, setRecapOf] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
@@ -120,6 +123,7 @@ export default function Games() {
         subject={subject}
         limit={limit}
         seasons={seasons}
+        onRecap={setRecapOf}
         colorOf={(p) => (p.user_id && friendIds.has(p.user_id) ? "hsl(var(--tier-platinum))" : null)}
         rlName={rlName}
         openGameId={searchParams.get("game")}
@@ -132,6 +136,12 @@ export default function Games() {
         <button onClick={() => setLimit((n) => n + PAGE)} className="h-11 w-full rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground">
           Show more ({filtered.length - limit} left)
         </button>
+      )}
+
+      {recapOf && (
+        <Suspense fallback={null}>
+          <RecapSheet gameId={recapOf} onClose={() => setRecapOf(null)} games={games} subject={subject} rlName={rlName} />
+        </Suspense>
       )}
     </div>
   );

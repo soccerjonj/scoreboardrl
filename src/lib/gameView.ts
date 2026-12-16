@@ -23,18 +23,24 @@ export type GPlayer = {
   contribution_score?: number | null;
   mmr?: number | null;
   mmr_change?: number | null;
+  /** The rank after the game. Only ever the uploader's own row. */
+  rank_tier?: string | null;
+  rank_division?: string | null;
 };
 
 /**
  * A game belongs to at most one tournament (unique in the database), so the API
  * returns the link as a single object, not a list. Lists are accepted too.
  */
-export type TournamentLink = { tournament_id: string } | Array<{ tournament_id: string }> | null;
+type LinkRow = { tournament_id: string; round?: string; game_number?: number };
+export type TournamentLink = LinkRow | LinkRow[] | null;
 
-export function tournamentIdOf(game: object): string | null {
+export function tournamentLinkOf(game: object): LinkRow | null {
   const link = (game as { tournament_games?: TournamentLink }).tournament_games;
-  return (Array.isArray(link) ? link[0] : link)?.tournament_id ?? null;
+  return (Array.isArray(link) ? link[0] : link) ?? null;
 }
+
+export const tournamentIdOf = (game: object): string | null => tournamentLinkOf(game)?.tournament_id ?? null;
 
 export type GGame = {
   id: string;
