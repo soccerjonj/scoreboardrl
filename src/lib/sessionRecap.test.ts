@@ -37,6 +37,12 @@ describe("a night with two tournaments and some ranked", () => {
     ]);
     expect(r.duoFacts).toEqual(["You set each other up for 7 of your 20 goals", "Same top score: 796 each"]);
   });
+  it("adds up score and contribution, in total and per game", () => {
+    expect(r.people.map((p) => [p.score, Math.round(p.score / p.games)])).toEqual([[3789, 474], [2983, 373]]);
+    expect(r.people[0].contribution).toEqual({ total: 800, perGame: 100 }); // the fixture splits every game evenly
+    const solo = [0, 8].map((m) => sessionGame({ at: at(m), mode: "1v1", ...win }));
+    expect(recap(solo)!.people[0].contribution).toBeNull();
+  });
   it("shows both players' best games", () => {
     expect(r.moments.map((m) => [m.who, m.text, m.where])).toEqual([
       ["soccerjonj", "Hat trick and MVP", "Tournament round 1, won 4–3"],

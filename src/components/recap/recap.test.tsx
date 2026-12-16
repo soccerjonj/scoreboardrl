@@ -33,6 +33,7 @@ it("shows both tournaments, the ranked games and the friend", async () => {
   expect(sheet.getByText("Session recap")).toBeInTheDocument();
   expect(sheet.getAllByText("One goal from the quarter-finals").length).toBeGreaterThan(0);
   for (const text of ["Out in round 1", "Out in round 2", "942 → 920"]) expect(sheet.getAllByText(text).length).toBeGreaterThan(0);
+  for (const text of ["3,789", "474", "Contribution"]) expect(sheet.getAllByText(text).length).toBeGreaterThan(0);
   expect((await sheet.findAllByText("You set each other up for 7 of your 20 goals")).length).toBeGreaterThan(0);
 });
 

@@ -22,7 +22,7 @@ const MAX_CARD_ROWS = 24;
 
 export default function RecapView({ recap: r, card, onOpenGame }: Props) {
   const solo = r.people.length === 1;
-  const people = card ? r.people.slice(0, 3) : r.people;
+  const people = r.people.slice(0, 3); // as many as fit side by side on a phone
   // A column each, so nobody's good games are buried under somebody else's.
   const columns = people
     .map((p) => ({ person: p, moments: r.moments.filter((m) => m.personKey === p.key).slice(0, card && people.length > 2 ? 1 : 2) }))
@@ -82,7 +82,13 @@ export default function RecapView({ recap: r, card, onOpenGame }: Props) {
       </section>
 
       <section className={card ? "mt-[1.2em]" : "mt-[1.5em]"}>
-        <PeopleTable people={people} total={r.games.length} />
+        <PeopleTable people={people} total={r.games.length} card={card} />
+        {people.some((p) => p.contribution) && (
+          <p className="mt-[0.8em] text-[0.85em] text-muted-foreground">Contribution: 100 a game is an even share of the team.</p>
+        )}
+        {r.people.length > people.length && (
+          <p className="mt-[0.3em] text-[0.85em] text-muted-foreground">Also with {r.people.slice(people.length).map((p) => `${p.name} (${p.games})`).join(", ")}</p>
+        )}
         {r.duoFacts.length > 0 && <div className={cn("mt-[1em] text-[0.95em] text-muted-foreground", card ? "flex justify-between" : "space-y-[0.25em]")}>{r.duoFacts.map((f) => <p key={f}>{f}</p>)}</div>}
       </section>
 
@@ -167,31 +173,53 @@ function GameLine({ game: g, most, size, onOpen }: { game: RecapGame; most: numb
     : <div className={cls}>{inner}</div>;
 }
 
-const COLS = ["goals", "assists", "saves", "shots"] as const;
+const STATS: Array<{ label: string; total: (p: Person) => number | null; avg: (p: Person) => number | null; digits: number }> = [
+  { label: "Score", total: (p) => p.score, avg: (p) => p.score / p.games, digits: 0 },
+  { label: "Contribution", total: (p) => p.contribution?.total ?? null, avg: (p) => p.contribution?.perGame ?? null, digits: 0 },
+  ...(["goals", "assists", "saves", "shots"] as const).map((k) => ({ label: k[0].toUpperCase() + k.slice(1), total: (p: Person) => p[k], avg: (p: Person) => p[k] / p.games, digits: 1 })),
+];
 
-function PeopleTable({ people, total }: { people: Person[]; total: number }) {
-  const grid = "grid grid-cols-[1fr_repeat(4,3.76em)] items-center";
+/** A column each, with what everybody added up to and what that is per game. */
+function PeopleTable({ people, total, card }: { people: Person[]; total: number; card?: boolean }) {
+  const stats = STATS.filter((s) => people.some((p) => s.total(p) != null));
+  const columns = { gridTemplateColumns: `${people.length > 2 ? "5.4em" : "6.2em"} repeat(${people.length}, minmax(0, 1fr))` };
+  const trio = people.length > 2;
+  const cell = cn("grid items-baseline text-right font-mono tabular-nums", trio ? "grid-cols-[1fr_2.3em]" : "grid-cols-[1fr_2.9em]");
   return (
     <div>
-      <div className={cn(grid, "text-[0.85em] text-muted-foreground")}>
-        <span>{people.length > 1 ? "Totals" : "Your totals"}</span>
-        {COLS.map((c) => <span key={c} className="text-right">{c[0].toUpperCase() + c.slice(1)}</span>)}
-      </div>
-      {people.map((p) => (
-        <div key={p.key} className={cn("mt-[0.8em] grid grid-cols-[1fr_repeat(4,3.2em)] items-center")}>
-          <div className="flex min-w-0 items-center gap-[0.6em]">
+      <div className="grid items-end gap-x-[0.5em]" style={columns}>
+        <span />
+        {people.map((p) => (
+          <div key={p.key} className={cn("flex min-w-0 justify-end gap-[0.6em]", people.length > 2 ? "flex-col items-end" : "flex-row-reverse items-center justify-start")}>
             <span className={cn("relative flex h-[2.3em] w-[2.3em] shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", p.isMe ? "bg-primary text-primary-foreground" : "bg-border text-foreground")}>
               {p.name[0]?.toUpperCase()}
               {p.avatarUrl && <img src={p.avatarUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
             </span>
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{p.name}</p>
+            <div className="min-w-0 max-w-full text-right">
+              <p className={cn("truncate font-semibold", p.isMe && "text-primary")}>{p.name}</p>
               {p.games < total
-                ? <p className="text-[0.85em] text-muted-foreground">{p.wins}–{p.losses} in {p.games} games</p>
-                : p.mvps > 0 && <p className="flex items-center gap-[0.3em] text-[0.85em] text-gold"><Star className="h-[0.9em] w-[0.9em] fill-current" />{p.mvps} MVP{p.mvps > 1 && "s"}</p>}
+                ? <p className="truncate text-[0.85em] text-muted-foreground">{p.wins}–{p.losses} in {p.games}</p>
+                : p.mvps > 0 && <p className="flex items-center justify-end gap-[0.3em] text-[0.85em] text-gold"><Star className="h-[0.9em] w-[0.9em] fill-current" />{p.mvps} MVP{p.mvps > 1 && "s"}</p>}
             </div>
           </div>
-          {COLS.map((c) => <span key={c} className="text-right font-mono text-[1.35em] font-semibold tabular-nums">{p[c]}</span>)}
+        ))}
+      </div>
+      <div className="mt-[0.7em] grid gap-x-[0.5em] border-b border-border pb-[0.35em] text-muted-foreground" style={columns}>
+        <span />
+        {people.map((p) => <span key={p.key} className={cell}><span className="font-sans text-[0.85em]">Total</span><span className="font-sans text-[0.85em]">Avg</span></span>)}
+      </div>
+      {stats.map((s) => (
+        <div key={s.label} className={cn("grid items-baseline gap-x-[0.5em] border-b border-border last:border-b-0", card ? "py-[0.25em]" : "py-[0.5em]")} style={columns}>
+          <span className={cn("text-muted-foreground", people.length > 2 && "text-[0.85em]")}>{s.label}</span>
+          {people.map((p) => {
+            const t = s.total(p), a = s.avg(p);
+            return (
+              <span key={p.key} className={cell}>
+                <span className={cn("font-semibold leading-[1.2]", trio ? "text-[1.05em]" : "text-[1.2em]")}>{t == null ? "–" : t.toLocaleString("en-US")}</span>
+                <span className={cn("text-muted-foreground", trio ? "text-[0.85em]" : "text-[0.95em]")}>{a == null ? "–" : a.toFixed(s.digits)}</span>
+              </span>
+            );
+          })}
         </div>
       ))}
     </div>

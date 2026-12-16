@@ -52,6 +52,9 @@ export type Person = {
   games: number;
   wins: number;
   losses: number;
+  score: number;
+  /** Share of the team's output, where 100 a game is an even share. Null without team games. */
+  contribution: { total: number; perGame: number } | null;
   goals: number;
   assists: number;
   saves: number;
@@ -213,10 +216,16 @@ function teammates(games: RecapGame[], friends: Friend[]) {
 type Seat = { game: RecapGame; player: GPlayer };
 
 function personOf(key: string, name: string, avatarUrl: string | null, isMe: boolean, seats: Seat[]): Person {
-  const sum = (k: "goals" | "assists" | "saves" | "shots") => seats.reduce((n, s) => n + (s.player[k] ?? 0), 0);
+  const sum = (k: "score" | "goals" | "assists" | "saves" | "shots") => seats.reduce((n, s) => n + (s.player[k] ?? 0), 0);
   const wins = seats.filter((s) => s.game.win).length;
+  // In a 1v1 it's always the whole "team", so it says nothing.
+  const shares = seats.filter((s) => s.game.view.teamSize > 1 && s.player.contribution_score)
+    .map((s) => Math.round(s.player.contribution_score! * s.game.view.teamSize));
+  const shared = shares.reduce((a, b) => a + b, 0);
   return {
     key, name, avatarUrl, isMe, games: seats.length, wins, losses: seats.length - wins,
+    score: sum("score"),
+    contribution: shares.length ? { total: shared, perGame: shared / shares.length } : null,
     goals: sum("goals"), assists: sum("assists"), saves: sum("saves"), shots: sum("shots"),
     topScore: Math.max(0, ...seats.map((s) => s.player.score)),
     mvps: seats.filter((s) => s.game.view.teamSize > 1 && s.player.is_mvp).length,
@@ -409,6 +418,7 @@ export function recapText(r: SessionRecap): string {
       const result = c.run?.label ?? `${c.wins}–${c.losses}${c.mmr ? `, ${c.mmr.from} → ${c.mmr.to} MMR` : ""}`;
       return `${c.title}: ${result} (${c.games.map(score).join(", ")})`;
     }),
+    ...r.people.slice(0, 3).map((p) => `${p.name}: ${p.score.toLocaleString("en-US")} score (${Math.round(p.score / p.games)} a game), ${p.goals}G ${p.assists}A ${p.saves}SV${p.contribution ? `, contribution ${Math.round(p.contribution.perGame)} a game` : ""}`),
     ...r.moments.filter((m) => !m.text.startsWith("Top score")).map((m) => `${m.who}: ${m.text} (${m.where})`),
     RECAP_SITE,
   ].join("\n");
