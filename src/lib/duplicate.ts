@@ -46,7 +46,7 @@ const TEAMMATE_WINDOW_MS = 10 * 60 * 1000;
  * The saved copy of this scoreboard, if there is one: any game you're already
  * in, however long ago, or one a teammate logged around the same time.
  */
-export async function findLoggedGame({ userId, me, players, gameMode, playedAt, teammateIds }: {
+export async function findLoggedGame({ userId, me, players, gameMode, playedAt, teammateIds, windowMs = TEAMMATE_WINDOW_MS }: {
   userId: string;
   /** Your line on this scoreboard; null when you weren't playing. */
   me: BoardLine | null;
@@ -54,6 +54,8 @@ export async function findLoggedGame({ userId, me, players, gameMode, playedAt, 
   gameMode: string;
   playedAt: string;
   teammateIds: string[];
+  /** How far from `playedAt` to look through teammates' games. */
+  windowMs?: number;
 }): Promise<GGame | null> {
   // Your exact score narrows years of games down to a handful.
   const mine = me
@@ -62,8 +64,8 @@ export async function findLoggedGame({ userId, me, players, gameMode, playedAt, 
   const at = Date.parse(playedAt);
   const theirs = teammateIds.length
     ? supabase.from("games").select(COLUMNS).in("created_by", teammateIds).eq("game_mode", gameMode as GameMode)
-        .gte("played_at", new Date(at - TEAMMATE_WINDOW_MS).toISOString())
-        .lte("played_at", new Date(at + TEAMMATE_WINDOW_MS).toISOString())
+        .gte("played_at", new Date(at - windowMs).toISOString())
+        .lte("played_at", new Date(at + windowMs).toISOString())
     : null;
   const [a, b] = await Promise.all([mine, theirs]);
 

@@ -1,42 +1,21 @@
 import { useState, useRef } from "react";
 import { Camera, Upload, X, Loader2, RefreshCcw, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-
-interface ParsedPlayer {
-  name: string;
-  team: "blue" | "orange";
-  score: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  shots: number;
-  damage?: number | null;
-  is_mvp: boolean;
-  mmr?: number | null;
-  mmr_change?: number | null;
-}
-
-interface ParsedScoreboard {
-  game_mode: "1v1" | "2v2" | "3v3" | "4v4" | "rumble_3v3" | "hoops_2v2" | "snowday_3v3" | "dropshot_3v3" | "heatseeker_2v2";
-  game_type: "competitive" | "casual";
-  result?: "win" | "loss";
-  division_change?: "up" | "down" | "none";
-  players: ParsedPlayer[];
-}
+import { isPhoto, preparePhoto, ReadError, readScoreboard, type ParsedScoreboard } from "@/lib/readScoreboard";
 
 interface ScoreboardUploaderProps {
   userRlName?: string | null;
   onParsed: (data: ParsedScoreboard, imageFile: File) => void;
+  /** Several photos picked at once. */
+  onMany: (files: File[]) => void;
   /** Fallback when a photo can't be read. */
   onManual?: () => void;
 }
 
-const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUploaderProps) => {
+const ScoreboardUploader = ({ userRlName, onParsed, onMany, onManual }: ScoreboardUploaderProps) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   // Cached parse input so a retry doesn't require re-selecting / re-uploading the photo
   const lastParseInput = useRef<{ base64: string; mimeType: string; file: File } | null>(null);
@@ -50,41 +29,6 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-
-  const compressImage = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        // Scoreboards are read by Gemini OCR, and the stat digits are tiny —
-        // especially on an angled phone-photo of a TV. Aggressive downscaling
-        // (1920px @ 0.82) blurred those digits enough that the camera path
-        // routinely failed to parse while a full-res library upload of the
-        // same board succeeded. Keep far more detail: cap at 2560px and use
-        // quality 0.92. A scoreboard at this size is still well under 1 MB.
-        const MAX = 2560;
-        let { width, height } = img;
-        if (width > MAX || height > MAX) {
-          if (width > height) {
-            height = Math.round((height * MAX) / width);
-            width = MAX;
-          } else {
-            width = Math.round((width * MAX) / height);
-            height = MAX;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.92));
-      };
-      img.onerror = reject;
-      img.src = url;
-    });
-  };
 
   const parseScoreboard = async (base64: string, mimeType: string, originalFile: File) => {
     // Cache so the user can retry without re-selecting the file
@@ -121,40 +65,19 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
 
     setParsing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("parse-scoreboard", {
-        body: {
-          image_base64: rawB64,
-          user_rl_name: userRlName,
-          mime_type: mimeType,
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error === "daily_limit" || data?.error === "quota_exceeded") {
-        const msg = data.message || "You've hit the photo limit for now. You can still enter games manually.";
-        setParseError(msg);
-        toast({ title: "Photo limit reached", description: msg, variant: "destructive" });
-        return;
-      }
-      if (data?.error === "rate_limited") {
-        const msg = data.message || "You're parsing too fast — wait a few seconds and tap Retry parse.";
-        setParseError(msg);
-        toast({ title: "Slow down a sec", description: msg, variant: "destructive" });
-        return;
-      }
-      if (data.error) throw new Error(data.error);
+      const data = await readScoreboard({ dataUrl: base64, mimeType }, userRlName);
 
       // Success — drop the cached input AND remember the result by hash so
       // a re-upload of the same image hits the cache.
       lastParseInput.current = null;
-      if (imageHash) parseCache.current.set(imageHash, data as ParsedScoreboard);
+      if (imageHash) parseCache.current.set(imageHash, data);
       onParsed(data, originalFile);
       toast({ title: "Scoreboard parsed!", description: `Found ${data.players.length} players in a ${data.game_mode} ${data.game_type} game.` });
     } catch (err: any) {
       const message = err.message || "Try again or enter stats manually.";
       setParseError(message);
       toast({
-        title: "Failed to parse scoreboard",
+        title: err instanceof ReadError && err.kind === "limit" ? "Photo limit reached" : err instanceof ReadError && err.kind === "busy" ? "Slow down a sec" : "Failed to parse scoreboard",
         description: message,
         variant: "destructive",
       });
@@ -169,67 +92,29 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
     parseScoreboard(cached.base64, cached.mimeType, cached.file);
   };
 
-  const readRaw = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => resolve(e.target?.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
-  const isHeic = (file: File) =>
-    file.type === "image/heic" ||
-    file.type === "image/heif" ||
-    file.name.toLowerCase().endsWith(".heic") ||
-    file.name.toLowerCase().endsWith(".heif");
-
   const handleFile = async (file: File) => {
-    if (!file.type.startsWith("image/") && !isHeic(file)) {
+    if (!isPhoto(file)) {
       toast({ title: "Invalid file", description: "Please upload an image.", variant: "destructive" });
       return;
     }
-    setSelectedFile(file);
-
-    // HEIC: Canvas can't decode it in Chrome — send raw to Gemini which supports it
-    if (isHeic(file)) {
-      try {
-        const raw = await readRaw(file);
-        setPreview(null); // no preview for HEIC in Chrome
-        parseScoreboard(raw, "image/heic", file);
-      } catch {
-        toast({ title: "Failed to read image", description: "Please try again.", variant: "destructive" });
-      }
-      return;
-    }
-
-    // Standard images: send the original untouched unless it's genuinely
-    // huge. A typical iOS camera JPEG is ~2–4 MB; recompressing those was
-    // exactly what was blurring the stat digits and breaking the parse, so
-    // only downscale when the file is big enough to risk Gemini's inline
-    // payload limit (~5 MB after base64 inflation → ~6.5 MB).
     try {
-      if (file.size > 5 * 1024 * 1024) {
-        const compressed = await compressImage(file);
-        setPreview(compressed);
-        parseScoreboard(compressed, "image/jpeg", file);
-      } else {
-        const raw = await readRaw(file);
-        setPreview(raw);
-        parseScoreboard(raw, file.type || "image/jpeg", file);
-      }
+      const photo = await preparePhoto(file);
+      setPreview(photo.mimeType === "image/heic" ? null : photo.dataUrl); // Chrome can't show HEIC
+      parseScoreboard(photo.dataUrl, photo.mimeType, file);
     } catch {
       toast({ title: "Failed to process image", description: "Please try again.", variant: "destructive" });
     }
   };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) handleFile(file);
+    const files = [...(e.target.files ?? [])];
+    e.target.value = ""; // so the same photo can be picked again
+    if (files.length > 1) onMany(files.filter(isPhoto));
+    else if (files[0]) handleFile(files[0]);
   };
 
   const clearImage = () => {
     setPreview(null);
-    setSelectedFile(null);
     setParsing(false);
     setParseError(null);
     lastParseInput.current = null;
@@ -242,7 +127,7 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
       {!preview ? (
         <div className="rounded-xl border border-dashed border-border p-6 text-center space-y-4">
           <p className="text-muted-foreground text-sm">
-            Snap the post-match scoreboard. We'll read every player's stats for you.
+            Snap the post-match scoreboard and we'll read everyone's stats. Or choose a whole night's photos at once.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -265,7 +150,7 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
               className="gap-2"
             >
               <Upload className="w-4 h-4" />
-              Upload Image
+              Choose photos
             </Button>
           </div>
 
@@ -281,6 +166,7 @@ const ScoreboardUploader = ({ userRlName, onParsed, onManual }: ScoreboardUpload
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple
             onChange={handleFileInput}
             className="hidden"
           />

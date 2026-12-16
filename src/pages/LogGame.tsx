@@ -32,9 +32,9 @@ import type { Database } from "@/integrations/supabase/types";
 import { STANDARD_MODES } from "@/lib/gameModes";
 import { believableRank, parseRank } from "@/lib/parsedRank";
 import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
-import { compressImageForStorage } from "@/lib/imageCompress";
-import { screenshotsEnabled } from "@/lib/appConfig";
-import { uploadScoreboard } from "@/lib/storage";
+import { loadFriendIds, saveGame, type PlayerStat } from "@/lib/saveGame";
+import { startNight, useNight } from "@/lib/nightLog";
+import NightLog from "@/components/game/NightLog";
 import { findLoggedGame } from "@/lib/duplicate";
 import { viewGame, type GGame } from "@/lib/gameView";
 import { buildTarget } from "@/lib/playerMatch";
@@ -125,22 +125,6 @@ function shiftRank(
   }
 }
 
-interface PlayerStat {
-  name: string;
-  team: "blue" | "orange";
-  score: number;
-  goals: number;
-  assists: number;
-  saves: number;
-  shots: number;
-  damage: number;
-  is_mvp: boolean;
-  mmr?: number | null;
-  mmr_change?: number | null;
-  rank_tier?: string | null;
-  rank_division?: string | null;
-}
-
 const MODE_LABELS: Record<string, string> = {
   "1v1": "1v1", "2v2": "2v2", "3v3": "3v3", "4v4": "4v4",
   rumble_3v3: "3v3 Rumble", hoops_2v2: "2v2 Hoops", snowday_3v3: "3v3 Snow Day",
@@ -181,6 +165,8 @@ const LogGame = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const pile = useNight();
+  const night = pile?.userId === user?.id ? pile : null;
   const [draft] = useState(() => (unsaved && unsaved.userId === user?.id ? unsaved : null));
 
   const [gameMode, setGameMode] = useState<GameMode>(draft?.gameMode ?? "2v2");
@@ -454,8 +440,6 @@ const LogGame = () => {
     }
 
     setSaving(true);
-    // Set while a game row exists without its players, so a failure can undo it.
-    let unfinishedGameId: string | null = null;
     try {
       const norm = (v: string) => v.trim().toLowerCase();
       const linkedProfiles = await lookupProfilesByPlayerNames(players.map((p) => p.name), user.id);
@@ -481,119 +465,13 @@ const LogGame = () => {
       // Their copy already counts for everyone tagged in it, so don't tag them twice.
       const alreadyCounted = new Set([theirs?.created_by, ...(theirs?.game_players ?? []).map((p) => p.user_id)]);
 
-      // Upload a compressed screenshot if available. This is only an
-      // audit/display copy, so a storage failure (e.g. the bucket hitting the
-      // free-tier 1 GB cap) must NOT block logging the game — we just save
-      // without it. The kill-switch lets us stop uploads from the dashboard.
-      let screenshotUrl: string | null = null;
-      if (imageFile && (await screenshotsEnabled())) {
-        try {
-          const blob = await compressImageForStorage(imageFile);
-          const ext = blob.type === "image/jpeg" ? "jpg" : (imageFile.name.split(".").pop() || "jpg");
-          screenshotUrl = await uploadScoreboard(user.id, blob, ext);
-        } catch (e) {
-          console.warn("Screenshot upload skipped (continuing without it):", e);
-          toast({
-            title: "Saved without screenshot",
-            description: "Image storage is busy right now — your stats were still saved.",
-          });
-        }
-      }
-
-      // Create game
-      const { data: game, error: gameErr } = await supabase
-        .from("games")
-        .insert({
-          created_by: user.id,
-          game_mode: gameMode,
-          game_type: gameType,
-          result,
-          division_change: (gameType === "competitive" && STANDARD_MODES.includes(gameMode as any)) ? divisionChange : null,
-          screenshot_url: screenshotUrl,
-          logged_via_photo: wasPhotoParsed,
-          tournament_type: countsForTournament && activeTournament ? activeTournament.tournament_type : null,
-          played_at: playedAt,
-        })
-        .select()
-        .single();
-
-      if (gameErr) throw gameErr;
-      unfinishedGameId = game.id;
-
-      // Look up connected users for auto-approval
-      const { data: friends } = await supabase
-        .from("friend_requests")
-        .select("sender_id, receiver_id")
-        .eq("status", "accepted")
-        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
-
-      // Build a map of friend id → auto-approve (default true for now)
-      const friendAutoApprove = new Map<string, boolean>();
-      (friends || []).forEach((f: any) => {
-        const otherId = f.sender_id === user.id ? f.receiver_id : f.sender_id;
-        friendAutoApprove.set(otherId, true);
+      const { id: gameId, notify, photoSkipped } = await saveGame({
+        userId: user.id, me: effectiveMe, gameMode, gameType, result, divisionChange,
+        tournamentType: countsForTournament && activeTournament ? activeTournament.tournament_type : null,
+        playedAt, players, photo: imageFile, viaPhoto: wasPhotoParsed, newRank: parsedNewRank,
+        linked: linkedProfiles, friendIds: await loadFriendIds(user.id), alreadyCounted,
       });
-
-      const profiles = linkedProfiles;
-
-      const playerNameToUserId = new Map<string, string>();
-      profiles.forEach((p) => {
-        if (p.rl_account_name) playerNameToUserId.set(norm(p.rl_account_name), p.user_id);
-      });
-
-      // Calculate contribution scores before insert
-      const contributionMap = calculateContributionScores(
-        players.map((p) => ({ name: p.name, team: p.team, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots }))
-      );
-
-      const isDropshot = gameMode === "dropshot_3v3";
-      const ranked = gameType === "competitive" && STANDARD_MODES.includes(gameMode as any);
-
-      // Insert game players
-      const gamePlayers = players.map((p) => {
-        const isMeRow = !!effectiveMe && norm(p.name) === norm(effectiveMe);
-        const otherUserId = playerNameToUserId.get(norm(p.name));
-        const matchedUserId = isMeRow
-          ? user.id
-          : otherUserId && otherUserId !== user.id && !alreadyCounted.has(otherUserId) ? otherUserId : null;
-        const isCurrentUser  = matchedUserId === user.id;
-        const isFriend       = matchedUserId ? friendAutoApprove.has(matchedUserId) : false;
-        const friendApproves = matchedUserId ? (friendAutoApprove.get(matchedUserId) ?? true) : false;
-
-        // For your own row, the large CURRENT TIER text beats the tiny badge: the
-        // database sets your rank from this row.
-        const rank = isMeRow && ranked && parsedNewRank ? parsedNewRank : p;
-
-        return {
-          game_id:            game.id,
-          player_name:        p.name,
-          team:               p.team,
-          score:              p.score,
-          goals:              p.goals,
-          assists:            p.assists,
-          saves:              p.saves,
-          shots:              isDropshot ? 0 : p.shots,
-          damage:             isDropshot ? p.damage : null,
-          is_mvp:             p.is_mvp,
-          contribution_score: contributionMap.get(norm(p.name)) ?? 1,
-          mmr:                p.mmr ?? null,
-          mmr_change:         p.mmr_change ?? null,
-          rank_tier:          (rank.rank_tier as RankTier | null) ?? null,
-          rank_division:      (rank.rank_division as RankDivision | null) ?? null,
-          user_id:            matchedUserId || null,
-          submitted_by:       user.id,
-          submission_status:  (isCurrentUser || (isFriend && friendApproves)
-            ? "approved"
-            : matchedUserId ? "pending" : "approved") as "approved" | "pending",
-        };
-      });
-
-      const { error: playersErr } = await supabase
-        .from("game_players")
-        .insert(gamePlayers);
-
-      if (playersErr) throw playersErr;
-      unfinishedGameId = null;
+      if (photoSkipped) toast({ title: "Saved without screenshot", description: "Image storage is busy right now — your stats were still saved." });
 
       // Your numbers replace a teammate's: step out of their copy so the match
       // counts once for you, and keep its place in the bracket.
@@ -602,25 +480,18 @@ const LogGame = () => {
         if (left.error) {
           toast({ title: "This game may count twice", description: `Open ${duplicate!.by}'s copy in your games and remove it from your profile.`, variant: "destructive" });
         }
-        await supabase.from("tournament_games").update({ game_id: game.id }).eq("game_id", theirs.id);
+        await supabase.from("tournament_games").update({ game_id: gameId }).eq("game_id", theirs.id);
       }
       setDuplicate(null);
 
       // ── Notify linked teammates that a game was shared with them ──────────
       // Pending users (not auto-approved) need the in-app Accept/Reject UI;
       // approved users get an FYI without the buttons.
-      const notifyEntries: Array<{ userId: string; pending: boolean }> = gamePlayers
-        .filter((gp) => gp.user_id && gp.user_id !== user.id)
-        .map((gp) => ({
-          userId: gp.user_id as string,
-          pending: gp.submission_status === "pending",
-        }));
-
       const uploaderProfile = linkedProfiles?.find((p) => p.user_id === user.id);
       const uploaderName    = uploaderProfile?.rl_account_name ?? rlName ?? "A teammate";
 
       await Promise.all(
-        notifyEntries.map(({ userId, pending }) =>
+        notify.map(({ userId, pending }) =>
           sendNotification(
             userId,
             "game_shared",
@@ -628,7 +499,7 @@ const LogGame = () => {
             pending
               ? `Confirm whether you played in this ${gameMode} ${gameType} game.`
               : `${uploaderName} logged a ${gameMode} ${gameType} game that includes you.`,
-            { game_id: game.id, requires_approval: pending }
+            { game_id: gameId, requires_approval: pending }
           )
         )
       );
@@ -681,10 +552,10 @@ const LogGame = () => {
       // ── Link to active tournament if one is in progress ───────────────────
       if (countsForTournament && activeTournament) {
         try {
-          const linkResult = await linkGameToTournament(game.id);
+          const linkResult = await linkGameToTournament(gameId);
 
           setTournamentBracketRounds(await loadBracketRounds(activeTournament.id));
-          setLoggedGame({ tournamentId: activeTournament.id, gameId: game.id, result });
+          setLoggedGame({ tournamentId: activeTournament.id, gameId, result });
           setTournamentLinkResult(linkResult);
           setShowRoundSheet(true);
           setSaving(false);
@@ -709,8 +580,6 @@ const LogGame = () => {
       setStep("done");
       window.scrollTo(0, 0);
     } catch (err: any) {
-      // Otherwise every retry leaves another empty game in your record.
-      if (unfinishedGameId) await supabase.from("games").delete().eq("id", unfinishedGameId);
       toast({
         title: "Failed to save game",
         description: err.message,
@@ -733,7 +602,7 @@ const LogGame = () => {
     <AppLayout>
       <div className="space-y-6">
         {/* Tournament start prompt — active state is handled by global TournamentLiveBanner */}
-        {!isTournamentActive && step !== "done" && (
+        {!isTournamentActive && step !== "done" && !night && (
           <button
             onClick={() => setShowStartTournament(true)}
             className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-border/40 bg-card hover:bg-card hover:border-primary/30 transition-colors text-left"
@@ -746,7 +615,9 @@ const LogGame = () => {
           </button>
         )}
 
-        {step === "upload" && (
+        {step === "upload" && night && <NightLog night={night} tournament={isTournamentActive} />}
+
+        {step === "upload" && !night && (
           <Card className="border-border/50 bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="font-display text-xl">Upload Scoreboard</CardTitle>
@@ -848,7 +719,7 @@ const LogGame = () => {
               )}
 
               <PhotoGuide />
-              <ScoreboardUploader userRlName={rlName} onParsed={handleParsed} onManual={startManualEntry} />
+              <ScoreboardUploader userRlName={rlName} onParsed={handleParsed} onMany={(files) => { window.scrollTo(0, 0); void startNight(user!.id, rlName, files); }} onManual={startManualEntry} />
 
               <div className="mt-4 text-center">
                 <Button

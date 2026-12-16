@@ -34,7 +34,7 @@ export default function Games() {
   const [season, setSeason] = useState<number | "all">("all");
   const { seasons } = useSeasons();
   const [limit, setLimit] = useState(PAGE);
-  const [recapOf, setRecapOf] = useState<string | null>(null);
+  const [recapOf, setRecapOf] = useState<string | null>(searchParams.get("recap"));
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");

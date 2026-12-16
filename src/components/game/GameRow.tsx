@@ -10,10 +10,12 @@ type Props = {
   onClick: () => void;
   /** Show the date instead of the time (lists that aren't grouped by session). */
   showDate?: boolean;
+  /** Said instead of your line when you aren't on the scoreboard. */
+  missing?: string;
 };
 
 /** One game in a list: score, your line, who you played with, MMR. The whole row opens the detail sheet. */
-export default function GameRow({ view, colorOf, isPB, onClick, showDate }: Props) {
+export default function GameRow({ view, colorOf, isPB, onClick, showDate, missing = "Not in this game" }: Props) {
   const { me, win, goalsFor, goalsAgainst, mates, teamSize, modeLabel, mmrChange, game } = view;
   const named = mates.map((p) => ({ p, color: colorOf?.(p) ?? null })).filter((x) => x.color);
   const at = new Date(game.played_at);
@@ -31,7 +33,7 @@ export default function GameRow({ view, colorOf, isPB, onClick, showDate }: Prop
       <span className="font-mono text-base">{goalsFor}–{goalsAgainst}</span>
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-sm">
-          {me ? <span className="truncate">{me.goals}G {me.assists}A {me.saves}SV</span> : <span className="text-muted-foreground">Not in this game</span>}
+          {me ? <span className="truncate">{me.goals}G {me.assists}A {me.saves}SV</span> : <span className="text-muted-foreground">{missing}</span>}
           {me?.is_mvp && <span className="text-2xs font-medium text-gold">MVP</span>}
           {isPB && <span className="text-2xs font-medium text-primary">PB</span>}
         </span>
