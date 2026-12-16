@@ -54,7 +54,12 @@ export default function RecapSheet({ gameId, onClose, games, subject, rlName }: 
   const [open, setOpen] = useState(true);
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) { setOpen(false); setTimeout(onClose, 300); } }}>
-      <SheetContent side="bottom" className="mx-auto max-w-lg px-4 pb-0">
+      <SheetContent
+        side="bottom"
+        className="mx-auto max-w-lg px-4 pb-0 outline-none"
+        // Start on the sheet itself, not with the first game highlighted.
+        onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
+      >
         <SheetTitle className="text-base">Session recap</SheetTitle>
         <SheetDescription className="sr-only">How your games went</SheetDescription>
         <Recap gameId={gameId} games={games} subject={subject} rlName={rlName} />
