@@ -181,7 +181,7 @@ export function averagesByMode(games: GGame[], subject: PlayerMatchTarget): Reco
   return acc;
 }
 
-/** Ids of games holding an all-time best (score, goals, assists or saves) for the subject. */
+/** Ids of games holding an all-time best (score, goals, assists or saves) for the subject. One goal, assist or save isn't worth a tag. */
 export function personalBestIds(games: GGame[], subject: PlayerMatchTarget, minGames = 10): Set<string> {
   const ids = new Set<string>();
   const mine = games
@@ -190,7 +190,7 @@ export function personalBestIds(games: GGame[], subject: PlayerMatchTarget, minG
   if (mine.length < minGames) return ids;
   for (const k of ["score", "goals", "assists", "saves"] as const) {
     const best = mine.reduce((a, b) => (b.me[k] > a.me[k] ? b : a));
-    if (best.me[k] > 0) ids.add(best.g.id);
+    if (best.me[k] > 1) ids.add(best.g.id);
   }
   return ids;
 }

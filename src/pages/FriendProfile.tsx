@@ -13,11 +13,14 @@ import PlayerCard from "@/components/profile/PlayerCard";
 import SeasonCards from "@/components/profile/SeasonCards";
 import Trophies from "@/components/profile/Trophies";
 import YouTwo from "@/components/profile/YouTwo";
-import { cardRows } from "@/lib/playerCard";
+import { fetchUserGames } from "@/lib/fetchGames";
+import type { GGame } from "@/lib/gameView";
+import { cardRows, seasonCards } from "@/lib/playerCard";
 import { buildTarget } from "@/lib/playerMatch";
-import { toRows } from "@/lib/statsEngine";
+import { useSeasons } from "@/lib/seasons";
+import { squadRows, toRows } from "@/lib/statsEngine";
 
-type Viewer = { userId: string; name: string | null; avatarUrl: string | null };
+type Viewer = { userId: string; name: string | null; avatarUrl: string | null; games: GGame[] };
 
 const FriendProfile = () => {
   const { userId } = useParams<{ userId: string }>();
@@ -34,9 +37,12 @@ const FriendProfile = () => {
   useEffect(() => {
     if (!viewerId) return;
     let gone = false;
-    supabase.from("profiles").select("rl_account_name, avatar_url").eq("user_id", viewerId).maybeSingle().then(
-      ({ data }) => { if (!gone) setViewer({ userId: viewerId, name: data?.rl_account_name ?? null, avatarUrl: data?.avatar_url ?? null }); },
-      () => {},
+    Promise.all([
+      supabase.from("profiles").select("rl_account_name, avatar_url").eq("user_id", viewerId).maybeSingle(),
+      fetchUserGames(viewerId, 2000),
+    ]).then(
+      ([{ data }, games]) => { if (!gone) setViewer({ userId: viewerId, name: data?.rl_account_name ?? null, avatarUrl: data?.avatar_url ?? null, games }); },
+      () => {}, // the rest of the page works without it
     );
     return () => { gone = true; };
   }, [viewerId]);
@@ -62,14 +68,15 @@ function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | 
   const { info, games, userId } = profile;
   const name = info.name?.trim() || info.username || "Unknown player";
 
-  // Their games that you were in too, from your seat. The results are theirs,
-  // which are yours as well in every game YouTwo counts: ones on the same team.
-  const shared = useMemo(() => {
-    if (!viewer) return [];
-    return cardRows(toRows(games.map((g) => ({ ...g, game_players: g.game_players.map((p) => ({ ...p, team: p.team ?? "" })) })), buildTarget(viewer.userId, [viewer.name])));
-  }, [games, viewer]);
-  const ids = useMemo(() => new Set(active.rows.map((r) => r.game.id)), [active.rows]);
-  const thisSeason = useMemo(() => shared.filter((r) => ids.has(r.game.id)), [shared, ids]);
+  // Your games, like every other record with them: theirs leave out any they haven't accepted.
+  const { seasons } = useSeasons();
+  const { played, thisSeason } = useMemo(() => {
+    if (!viewer) return { played: [], thisSeason: [] };
+    const you = buildTarget(viewer.userId, [viewer.name]);
+    const rows = cardRows(toRows(viewer.games.map((g) => ({ ...g, game_players: g.game_players.map((p) => ({ ...p, team: p.team ?? "" })) })), you));
+    const played = squadRows(rows, [{ key: "them", target }]);
+    return { played, thisSeason: seasonCards(played, seasons).find((c) => c.number === active.number)?.rows ?? [] };
+  }, [viewer, target, seasons, active.number]);
 
   const copyLink = async () => {
     const url = `${window.location.origin}/profile/${userId}`;
@@ -101,7 +108,7 @@ function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | 
         <div className="min-w-0 space-y-6">
           {viewer && (
             <YouTwo
-              rows={thisSeason.length ? thisSeason : shared}
+              rows={thisSeason.length ? thisSeason : played}
               title={thisSeason.length ? active.title : "All time"}
               you={{ name: viewer.name ?? "You", avatarUrl: viewer.avatarUrl }}
               them={{ userId, name, avatarUrl: info.avatarUrl, target }}
@@ -112,7 +119,10 @@ function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | 
           {games.length > 0 && (
             <section>
               <h2 className="mb-2.5 text-base font-semibold">Recent games</h2>
-              <GameList games={games} subject={target} subjectLabel={name} limit={5} readOnly />
+              <GameList
+                games={games} subject={target} subjectLabel={name} limit={5} readOnly
+                colorOf={(p) => !p.user_id ? null : p.user_id === viewer?.userId ? "hsl(var(--primary))" : "hsl(var(--tier-platinum))"}
+              />
             </section>
           )}
         </div>

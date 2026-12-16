@@ -79,6 +79,7 @@
   }
 
   html {
+    color-scheme: dark; /* scrollbars and browser-drawn controls */
     -webkit-tap-highlight-color: transparent;
   }
 
