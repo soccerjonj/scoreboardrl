@@ -72,6 +72,8 @@ export const AppShell = () => {
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
     if (window.scrollY > 0) return;
+    // Nothing to refresh while logging, and it would throw the game away.
+    if (window.location.pathname === "/log-game") return;
     // Don't hijack drags inside sheets, dialogs or menus.
     if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;
     touchStartY.current = e.touches[0].clientY;

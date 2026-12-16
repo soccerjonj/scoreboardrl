@@ -18,6 +18,7 @@ import AppLayout from "@/components/layout/AppLayout";
 import { isStandardGame } from "@/lib/gameModes";
 import GameList from "@/components/game/GameList";
 import { fetchUserGames } from "@/lib/fetchGames";
+import { headlineRange, inSeason, useSeasons } from "@/lib/seasons";
 import RecapCard from "@/components/recap/RecapCard";
 import SeasonCountdownCard from "@/components/dashboard/SeasonCountdownCard";
 
@@ -136,13 +137,19 @@ const Dashboard = () => {
     const standard = games.filter((g) => isStandardGame(g as any));
     return standard.length ? standard : games;
   }, [games]);
+  const { current: season } = useSeasons();
+  const range = headlineRange(countedGames.map((g) => g.played_at), season);
+  const rangeGames = useMemo(
+    () => (range === "season" ? countedGames.filter((g) => inSeason(season!, g.played_at)) : countedGames),
+    [countedGames, range, season]
+  );
 
   // ── Quick stats ─────────────────────────────────────────────────────────────
   const quickStats = useMemo(() => {
     let totalGames = 0, wins = 0, totalScore = 0, totalGoals = 0, mvps = 0;
     let totalContrib = 0, contribGames = 0;
     const results: string[] = [];
-    countedGames.forEach((game) => {
+    rangeGames.forEach((game) => {
       const userRow = game.game_players?.find(
         (p) => (userTarget.userId && p.user_id === userTarget.userId) || userTarget.names.includes(normalizeName(p.player_name))
       );
@@ -180,7 +187,7 @@ const Dashboard = () => {
       currentStreakType,
       avgContributionScore: contribGames ? totalContrib / contribGames : null,
     };
-  }, [countedGames, userTarget]);
+  }, [rangeGames, userTarget]);
 
   const recentStreak = useMemo(
     () => countedGames.slice(0, 5).map((g) => (g.result === "win" ? "W" : "L")),
@@ -314,24 +321,29 @@ const Dashboard = () => {
                   </div>
 
                   {/* Key numbers */}
-                  <div className="grid grid-cols-4 divide-x divide-border rounded-lg bg-secondary border border-border">
-                    {[
-                      { label: "Win rate", value: `${quickStats.winRate}%` },
-                      { label: "Avg score", value: String(quickStats.avgScore) },
-                      { label: "Streak", value: streak, cls: quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "" },
-                      { label: "Contrib", value: quickStats.avgContributionScore !== null ? String(Math.round(quickStats.avgContributionScore)) : "—", info: true },
-                    ].map((s) => (
-                      <div key={s.label} className="px-2 py-3 text-center">
-                        <p className={cn("font-mono text-lg font-semibold tabular-nums leading-none", s.cls)}>{s.value}</p>
-                        {s.info ? (
-                          <button onClick={() => setShowContribInfo(true)} className="text-2xs text-muted-foreground mt-1.5 inline-flex items-center gap-0.5 hover:text-foreground">
-                            {s.label} <Info className="w-3 h-3" />
-                          </button>
-                        ) : (
-                          <p className="text-2xs text-muted-foreground mt-1.5">{s.label}</p>
-                        )}
-                      </div>
-                    ))}
+                  <div>
+                    <p className="mb-2 text-xs text-muted-foreground">
+                      {range === "season" ? season!.name : "All time"} · <span className="font-mono">{quickStats.totalGames}</span> {quickStats.totalGames === 1 ? "game" : "games"}
+                    </p>
+                    <div className="grid grid-cols-4 divide-x divide-border rounded-lg bg-secondary border border-border">
+                      {[
+                        { label: "Win rate", value: `${quickStats.winRate}%` },
+                        { label: "Avg score", value: String(quickStats.avgScore) },
+                        { label: "Streak", value: streak, cls: quickStats.currentStreakType === "win" ? "text-win" : quickStats.currentStreakType === "loss" ? "text-loss" : "" },
+                        { label: "Contrib", value: quickStats.avgContributionScore !== null ? String(Math.round(quickStats.avgContributionScore)) : "—", info: true },
+                      ].map((s) => (
+                        <div key={s.label} className="px-2 py-3 text-center">
+                          <p className={cn("font-mono text-lg font-semibold tabular-nums leading-none", s.cls)}>{s.value}</p>
+                          {s.info ? (
+                            <button onClick={() => setShowContribInfo(true)} className="text-2xs text-muted-foreground mt-1.5 inline-flex items-center gap-0.5 hover:text-foreground">
+                              {s.label} <Info className="w-3 h-3" />
+                            </button>
+                          ) : (
+                            <p className="text-2xs text-muted-foreground mt-1.5">{s.label}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

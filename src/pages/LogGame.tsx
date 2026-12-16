@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import AppLayout from "@/components/layout/AppLayout";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Loader2, AlertTriangle, ClipboardList, Trophy, X as XIcon, Clock } from "lucide-react";
+import { Save, Loader2, ClipboardList, Trophy, X as XIcon, Clock } from "lucide-react";
+import { format } from "date-fns";
 import { relativeDate } from "@/lib/relativeDate";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CarryMeter } from "@/components/game/CarryMeter";
@@ -34,29 +35,9 @@ import { lookupProfilesByPlayerNames } from "@/lib/playerLinking";
 import { compressImageForStorage } from "@/lib/imageCompress";
 import { screenshotsEnabled } from "@/lib/appConfig";
 import { uploadScoreboard } from "@/lib/storage";
-
-type GamePlayerRow = Database["public"]["Tables"]["game_players"]["Row"];
-type GameRow       = Database["public"]["Tables"]["games"]["Row"];
-type GameWithPlayers = GameRow & { game_players: GamePlayerRow[] };
-
-/** Stats similarity check — returns true if two sets of player stats are nearly identical */
-function statsAreNearlyIdentical(
-  playersA: { name: string; score: number; goals: number; assists: number; saves: number; shots: number }[],
-  playersB: { player_name: string; score: number; goals: number; assists: number; saves: number; shots: number }[]
-): boolean {
-  if (playersA.length !== playersB.length) return false;
-  const TOLERANCE = 0.15; // 15% variance allowed per stat per player
-  const sortedA = [...playersA].sort((a, b) => a.name.localeCompare(b.name));
-  const sortedB = [...playersB].sort((a, b) => a.player_name.localeCompare(b.player_name));
-  return sortedA.every((a, i) => {
-    const b = sortedB[i];
-    const nameSimilar = a.name.toLowerCase() === b.player_name.toLowerCase();
-    if (!nameSimilar) return false;
-    const check = (va: number, vb: number) => Math.abs(va - vb) <= Math.max(1, Math.round(va * TOLERANCE));
-    return check(a.score, b.score) && check(a.goals, b.goals) && check(a.assists, b.assists)
-        && check(a.saves, b.saves) && check(a.shots, b.shots);
-  });
-}
+import { findLoggedGame } from "@/lib/duplicate";
+import { viewGame, type GGame } from "@/lib/gameView";
+import { buildTarget } from "@/lib/playerMatch";
 
 type GameMode = Database["public"]["Enums"]["game_mode"];
 type GameType = Database["public"]["Enums"]["game_type"];
@@ -183,42 +164,57 @@ async function loadBracketRounds(tournamentId: string): Promise<RoundResult[]> {
   return [...rounds.values()];
 }
 
+/**
+ * A game still being checked. It lives outside the page so that opening another
+ * tab and coming back doesn't throw it away.
+ */
+type Draft = {
+  userId: string; gameMode: GameMode; isAutoDetect: boolean; gameType: GameType; result: "win" | "loss"; playedAt: string;
+  divisionChange: string; players: PlayerStat[]; imageFile: File | null; meName: string | null; notInGame: boolean;
+  parsedNewRank: { rank_tier: RankTier; rank_division: RankDivision | null } | null; mmr: number | null; mmrChange: number | null;
+  wasPhotoParsed: boolean; notTournamentGame: boolean; photoGameType: GameType | null;
+};
+let unsaved: Draft | null = null;
+export const clearDraft = () => { unsaved = null; };
+
 const LogGame = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [draft] = useState(() => (unsaved && unsaved.userId === user?.id ? unsaved : null));
 
-  const [gameMode, setGameMode] = useState<GameMode>("2v2");
+  const [gameMode, setGameMode] = useState<GameMode>(draft?.gameMode ?? "2v2");
   // true = competitive standard (1v1/2v2/3v3 auto-detected from photo)
-  const [isAutoDetect, setIsAutoDetect] = useState(true);
+  const [isAutoDetect, setIsAutoDetect] = useState(draft?.isAutoDetect ?? true);
   const [showModePicker, setShowModePicker] = useState(false);
-  const [gameType, setGameType] = useState<GameType>("competitive");
-  const [result, setResult] = useState<"win" | "loss">("win");
+  const [gameType, setGameType] = useState<GameType>(draft?.gameType ?? "competitive");
+  const [result, setResult] = useState<"win" | "loss">(draft?.result ?? "win");
   // played_at — defaults to now, but the user can backdate when they missed
   // logging a game in the moment. Stored as an ISO string.
-  const [playedAt, setPlayedAt] = useState<string>(() => new Date().toISOString());
-  const [divisionChange, setDivisionChange] = useState<string>("none");
-  const [players, setPlayers] = useState<PlayerStat[]>([]);
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [playedAt, setPlayedAt] = useState<string>(() => draft?.playedAt ?? new Date().toISOString());
+  const [divisionChange, setDivisionChange] = useState<string>(draft?.divisionChange ?? "none");
+  const [players, setPlayers] = useState<PlayerStat[]>(draft?.players ?? []);
+  const [imageFile, setImageFile] = useState<File | null>(draft?.imageFile ?? null);
   const [saving, setSaving] = useState(false);
   const [rlName, setRlName] = useState<string | null>(null);
   // Which scoreboard row is the signed-in user. Auto-set when the parsed name
   // matches their RL name; otherwise they pick it, so a misread name can't
   // silently drop the game from their stats.
-  const [meName, setMeName] = useState<string | null>(null);
-  const [notInGame, setNotInGame] = useState(false);
-  const [step, setStep] = useState<"upload" | "review" | "done">("upload");
+  const [meName, setMeName] = useState<string | null>(draft?.meName ?? null);
+  const [notInGame, setNotInGame] = useState(draft?.notInGame ?? false);
+  const [step, setStep] = useState<"upload" | "review" | "done">(draft ? "review" : "upload");
   // Snapshot of what was just saved, for the post-save match card.
   const [saved, setSaved] = useState<{ me: string | null; contribution: number | null; teamSize: number } | null>(null);
   const [currentRank, setCurrentRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
   // Rank parsed directly from the scoreboard — more accurate than shiftRank inference
-  const [parsedNewRank, setParsedNewRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(null);
+  const [parsedNewRank, setParsedNewRank] = useState<{ rank_tier: RankTier; rank_division: RankDivision | null } | null>(draft?.parsedNewRank ?? null);
   // The badge beside my name, until it has been used to check the rank above.
   const badgeToCheck = useRef<ReturnType<typeof parseRank>>(null);
-  const [mmr, setMmr] = useState<number | null>(null);
-  const [mmrChange, setMmrChange] = useState<number | null>(null);
-  const [conflictGame, setConflictGame] = useState<GameWithPlayers | null>(null);
-  const [wasPhotoParsed, setWasPhotoParsed] = useState(false);
+  const [mmr, setMmr] = useState<number | null>(draft?.mmr ?? null);
+  const [mmrChange, setMmrChange] = useState<number | null>(draft?.mmrChange ?? null);
+  // The saved copy of this same game, when there is one.
+  const [duplicate, setDuplicate] = useState<{ game: GGame; mine: boolean; by: string } | null>(null);
+  const [wasPhotoParsed, setWasPhotoParsed] = useState(draft?.wasPhotoParsed ?? false);
   const [showStartTournament, setShowStartTournament] = useState(false);
   const [tournamentLinkResult, setTournamentLinkResult] = useState<LinkGameResult | null>(null);
   const [tournamentBracketRounds, setTournamentBracketRounds] = useState<RoundResult[]>([]);
@@ -226,8 +222,8 @@ const LogGame = () => {
   const [loggedGame, setLoggedGame] = useState<{ tournamentId: string; gameId: string; result: "win" | "loss" } | null>(null);
   const [fixingResult, setFixingResult] = useState(false);
   // Set per game, so a ranked match played mid-tournament stays out of the bracket.
-  const [notTournamentGame, setNotTournamentGame] = useState(false);
-  const photoGameType = useRef<GameType | null>(null);
+  const [notTournamentGame, setNotTournamentGame] = useState(draft?.notTournamentGame ?? false);
+  const photoGameType = useRef<GameType | null>(draft?.photoGameType ?? null);
 
   const { sendNotification } = useNotifications();
   const {
@@ -396,7 +392,7 @@ const LogGame = () => {
     setParsedNewRank(null);
     setMmr(null);
     setMmrChange(null);
-    setConflictGame(null);
+    setDuplicate(null);
     setPlayedAt(new Date().toISOString());
     setSaved(null);
     photoGameType.current = null;
@@ -428,6 +424,14 @@ const LogGame = () => {
     setStep("review");
   };
 
+  // Kept up to date on every change, so leaving at any moment loses nothing.
+  useLayoutEffect(() => {
+    unsaved = step === "review" && user
+      ? { userId: user.id, gameMode, isAutoDetect, gameType, result, playedAt, divisionChange, players, imageFile, meName, notInGame,
+          parsedNewRank, mmr, mmrChange, wasPhotoParsed, notTournamentGame, photoGameType: photoGameType.current }
+      : null;
+  });
+
   // Keep the photo on screen during review so stats can be checked against it.
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -453,75 +457,29 @@ const LogGame = () => {
     // Set while a game row exists without its players, so a failure can undo it.
     let unfinishedGameId: string | null = null;
     try {
-      // ── Duplicate detection ────────────────────────────────────────────────
-      // Look for a game with the same mode/type logged by any of our linked
-      // players within a 10-minute window of now.
-      // Skip this check when the user has explicitly chosen "Use my version".
       const norm = (v: string) => v.trim().toLowerCase();
-      const playerNames   = players.map((p) => p.name);
-      const linkedProfiles = await lookupProfilesByPlayerNames(playerNames, user.id);
-
-      const nameToUserId = new Map<string, string>();
-      linkedProfiles.forEach((p) => {
-        if (p.rl_account_name) nameToUserId.set(norm(p.rl_account_name), p.user_id);
-      });
-
-      const linkedUserIds = Array.from(nameToUserId.values()).filter((id) => id !== user.id);
-      let duplicateCanonicalId: string | null = null;
-      // Capture the conflicting game id before we clear state so we can mark it after insert
-      const overridingConflictId = override && conflictGame ? conflictGame.id : null;
-
-      if (!override && linkedUserIds.length > 0) {
-        // Center the duplicate-detection window on the played_at the user
-        // selected (defaults to now). This way a backdated game still finds
-        // a teammate's existing log of the same match.
-        const center = new Date(playedAt).getTime();
-        const windowStart = new Date(center - 10 * 60 * 1000).toISOString();
-        const windowEnd   = new Date(center + 10 * 60 * 1000).toISOString();
-
-        const { data: candidateGames } = await supabase
-          .from("games")
-          .select("id, played_at, game_mode, game_type, result, division_change, screenshot_url, created_at, created_by, game_players (id, user_id, player_name, team, score, goals, assists, saves, shots, is_mvp, contribution_score, submission_status, submitted_by, created_at, game_id)")
-          .in("created_by", linkedUserIds)
-          .eq("game_mode", gameMode)
-          .eq("game_type", gameType)
-          .gte("played_at", windowStart)
-          .lte("played_at", windowEnd);
-
-        if (candidateGames && candidateGames.length > 0) {
-          const existingGame = (candidateGames as GameWithPlayers[]).find((g) =>
-            statsAreNearlyIdentical(players, g.game_players ?? [])
-          );
-
-          if (existingGame) {
-            const isIdentical = statsAreNearlyIdentical(players, existingGame.game_players ?? []);
-            const hasConflict = !isIdentical || (existingGame.game_players ?? []).some((ep) => {
-              const local = players.find((p) => p.name.toLowerCase() === ep.player_name.toLowerCase());
-              if (!local) return false;
-              return local.score !== ep.score || local.goals !== ep.goals ||
-                     local.assists !== ep.assists || local.saves !== ep.saves || local.shots !== ep.shots;
-            });
-
-            if (hasConflict) {
-              // Stop and show conflict UI — user must choose which version to keep
-              setConflictGame(existingGame as GameWithPlayers);
-              setSaving(false);
-              return;
-            } else {
-              // Stats are identical — silently mark this upload as a duplicate
-              duplicateCanonicalId = existingGame.id;
-            }
-          }
-        }
-      }
+      const linkedProfiles = await lookupProfilesByPlayerNames(players.map((p) => p.name), user.id);
 
       // Must return before any insert/upload, or a duplicate leaves behind an
       // empty games row that still counts toward form/streaks.
-      if (duplicateCanonicalId) {
-        toast({ title: "Game already logged", description: "A teammate already logged this exact match, so nothing new was saved." });
-        navigate("/dashboard");
-        return;
+      if (!override) {
+        const existing = await findLoggedGame({
+          userId: user.id,
+          me: effectiveMe ? players.find((p) => norm(p.name) === norm(effectiveMe)) ?? null : null,
+          players,
+          gameMode,
+          playedAt,
+          teammateIds: linkedProfiles.map((p) => p.user_id).filter((id) => id !== user.id),
+        });
+        if (existing) {
+          const by = linkedProfiles.find((p) => p.user_id === existing.created_by)?.rl_account_name ?? "A teammate";
+          setDuplicate({ game: existing, mine: existing.created_by === user.id, by });
+          return;
+        }
       }
+      const theirs = override && duplicate && !duplicate.mine ? duplicate.game : null;
+      // Their copy already counts for everyone tagged in it, so don't tag them twice.
+      const alreadyCounted = new Set([theirs?.created_by, ...(theirs?.game_players ?? []).map((p) => p.user_id)]);
 
       // Upload a compressed screenshot if available. This is only an
       // audit/display copy, so a storage failure (e.g. the bucket hitting the
@@ -597,7 +555,7 @@ const LogGame = () => {
         const otherUserId = playerNameToUserId.get(norm(p.name));
         const matchedUserId = isMeRow
           ? user.id
-          : otherUserId && otherUserId !== user.id ? otherUserId : null;
+          : otherUserId && otherUserId !== user.id && !alreadyCounted.has(otherUserId) ? otherUserId : null;
         const isCurrentUser  = matchedUserId === user.id;
         const isFriend       = matchedUserId ? friendAutoApprove.has(matchedUserId) : false;
         const friendApproves = matchedUserId ? (friendAutoApprove.get(matchedUserId) ?? true) : false;
@@ -637,23 +595,16 @@ const LogGame = () => {
       if (playersErr) throw playersErr;
       unfinishedGameId = null;
 
-      // If the user chose "Use my version", mark the old conflicting game as duplicate of ours
-      if (overridingConflictId) {
-        await supabase
-          .from("games")
-          .update({ result: "duplicate" })
-          .eq("id", overridingConflictId);
-
-        // If the old game was linked to a tournament, re-point the
-        // tournament_games row at the new canonical game so the bracket
-        // and team stats reflect the corrected version.
-        await supabase
-          .from("tournament_games")
-          .update({ game_id: game.id })
-          .eq("game_id", overridingConflictId);
-
-        setConflictGame(null);
+      // Your numbers replace a teammate's: step out of their copy so the match
+      // counts once for you, and keep its place in the bracket.
+      if (theirs) {
+        const left = await supabase.from("game_players").update({ user_id: null }).eq("game_id", theirs.id).eq("user_id", user.id);
+        if (left.error) {
+          toast({ title: "This game may count twice", description: `Open ${duplicate!.by}'s copy in your games and remove it from your profile.`, variant: "destructive" });
+        }
+        await supabase.from("tournament_games").update({ game_id: game.id }).eq("game_id", theirs.id);
       }
+      setDuplicate(null);
 
       // ── Notify linked teammates that a game was shared with them ──────────
       // Pending users (not auto-approved) need the in-app Accept/Reject UI;
@@ -931,6 +882,8 @@ const LogGame = () => {
 
         {step === "review" && (
           <>
+            {draft && draft.playedAt === playedAt && <p className="text-sm text-muted-foreground">You hadn't saved this game yet, so it's still here.</p>}
+
             {photoUrl && (
               <div className="rounded-xl border border-border bg-card overflow-hidden">
                 <button
@@ -1270,7 +1223,7 @@ const LogGame = () => {
               <CardContent>
                 <PlayerStatsEditor
                   players={players}
-                  onChange={setPlayers}
+                  onChange={(ps) => { setPlayers(ps); setDuplicate(null); }}
                   userRlName={effectiveMe}
                   showDamage={gameMode === "dropshot_3v3"}
                 />
@@ -1299,124 +1252,22 @@ const LogGame = () => {
               </CardContent>
             </Card>
 
-            {/* Conflict resolution UI */}
-            {conflictGame && (
-              <Card className="border-gold/50 bg-gold/5">
-                <CardHeader className="pb-3">
-                  <CardTitle className="font-display text-lg flex items-center gap-2 text-gold">
-                    <AlertTriangle className="w-5 h-5 shrink-0" />
-                    Stats Conflict Detected
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    A teammate already logged this game with different stats. Choose which version to keep.
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Comparison table */}
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* Existing version */}
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Existing</p>
-                      <div className="rounded-md border border-border/50 overflow-hidden">
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="border-b border-border/50 bg-muted/30">
-                              <th className="px-2 py-1.5 text-left font-medium text-muted-foreground">Player</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">Sc</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">G</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">A</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">Sv</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(conflictGame.game_players ?? []).map((ep) => (
-                              <tr key={ep.id} className="border-b border-border/30 last:border-0">
-                                <td className="px-2 py-1.5 font-medium truncate max-w-[70px]">{ep.player_name}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{ep.score}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{ep.goals}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{ep.assists}</td>
-                                <td className="px-2 py-1.5 text-right tabular-nums">{ep.saves}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    {/* My version */}
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Your Version</p>
-                      <div className="rounded-md border border-primary/40 overflow-hidden">
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="border-b border-border/50 bg-primary/10">
-                              <th className="px-2 py-1.5 text-left font-medium text-muted-foreground">Player</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">Sc</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">G</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">A</th>
-                              <th className="px-2 py-1.5 text-right font-medium text-muted-foreground">Sv</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {players.map((p) => {
-                              // Highlight cells that differ from the existing version
-                              const existing = (conflictGame.game_players ?? []).find(
-                                (ep) => ep.player_name.toLowerCase() === p.name.toLowerCase()
-                              );
-                              const diff = (a: number, b: number | undefined) =>
-                                b !== undefined && a !== b ? "text-gold font-semibold" : "";
-                              return (
-                                <tr key={p.name} className="border-b border-border/30 last:border-0">
-                                  <td className="px-2 py-1.5 font-medium truncate max-w-[70px]">{p.name}</td>
-                                  <td className={`px-2 py-1.5 text-right tabular-nums ${diff(p.score, existing?.score)}`}>{p.score}</td>
-                                  <td className={`px-2 py-1.5 text-right tabular-nums ${diff(p.goals, existing?.goals)}`}>{p.goals}</td>
-                                  <td className={`px-2 py-1.5 text-right tabular-nums ${diff(p.assists, existing?.assists)}`}>{p.assists}</td>
-                                  <td className={`px-2 py-1.5 text-right tabular-nums ${diff(p.saves, existing?.saves)}`}>{p.saves}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action buttons */}
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <Button
-                      variant="outline"
-                      className="w-full border-border/50"
-                      onClick={() => {
-                        setConflictGame(null);
-                        navigate("/dashboard");
-                      }}
-                    >
-                      Keep Existing
-                    </Button>
-                    <Button
-                      variant="hero"
-                      className="w-full"
-                      disabled={saving}
-                      onClick={() => handleSave(true)}
-                    >
-                      {saving ? (
-                        <><Loader2 className="w-4 h-4 animate-spin mr-1" />Saving...</>
-                      ) : (
-                        "Use My Version"
-                      )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Save button — hidden while conflict card is shown. Sticks above
-                the tab bar on mobile so it's reachable from anywhere in the form. */}
-            {!conflictGame && (
+            {/* Sticks above the tab bar on mobile so it's reachable from anywhere
+                in the form. A game that's already saved is asked about here. */}
               <div
                 className="sticky z-30 -mx-4 px-4 py-3 bg-background border-t border-border md:static md:mx-0 md:px-0 md:py-0 md:border-0 md:bg-transparent"
                 style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 4rem)" }}
               >
+              {duplicate ? (
+                <AlreadyLogged
+                  {...duplicate}
+                  userId={user!.id}
+                  rlName={rlName}
+                  saving={saving}
+                  onSkip={resetForNextGame}
+                  onSave={() => handleSave(true)}
+                />
+              ) : (
               <Button
                 onClick={() => handleSave()}
                 disabled={saving}
@@ -1436,8 +1287,8 @@ const LogGame = () => {
                   </>
                 )}
               </Button>
+              )}
               </div>
-            )}
 
             <Button
               variant="ghost"
@@ -1472,5 +1323,31 @@ const LogGame = () => {
     </AppLayout>
   );
 };
+
+/** Asks before the same match is counted twice. */
+function AlreadyLogged({ game, mine, by, userId, rlName, saving, onSkip, onSave }: {
+  game: GGame; mine: boolean; by: string; userId: string; rlName: string | null; saving: boolean; onSkip: () => void; onSave: () => void;
+}) {
+  const v = viewGame(game, buildTarget(userId, [rlName]));
+  const seat = game.game_players.find((p) => p.user_id === userId) as { submission_status?: string } | undefined;
+  return (
+    <div role="alert" className="space-y-3 rounded-xl border border-gold/50 bg-card p-4">
+      <div>
+        <p className="font-semibold">{mine ? "You've already logged this game" : `${by} already logged this game`}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {format(new Date(game.played_at), "EEE MMM d, h:mm a")} · <span className="font-mono">{v.goalsFor}–{v.goalsAgainst}</span>.{" "}
+          {mine || (seat && seat.submission_status !== "pending") ? "It's in your stats."
+            : seat ? "Accept it in Notifications to add it to your stats." : "You aren't tagged in it, so it isn't in your stats."}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={onSkip} disabled={saving}>Don't save it again</Button>
+        <Button variant="outline" className="flex-1" onClick={onSave} disabled={saving}>
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : mine ? "Save it anyway" : "Use mine instead"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default LogGame;

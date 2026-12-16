@@ -40,6 +40,16 @@ export const inSeason = (season: Season, at: number | string): boolean => {
   return time >= season.startsAt && (season.endsAt === null || time < season.endsAt);
 };
 
+/**
+ * The games a screen's headline numbers are about: this season, or all time
+ * until the season has enough games to say anything. One rule for every screen,
+ * so the same stat never shows two different values.
+ */
+export const SEASON_MIN_GAMES = 15;
+export function headlineRange(times: Array<number | string>, season: Season | null): "season" | "all" {
+  return season && times.filter((t) => inSeason(season, t)).length >= SEASON_MIN_GAMES ? "season" : "all";
+}
+
 let loaded: Season[] | null = null;
 let loading: Promise<Season[]> | null = null;
 

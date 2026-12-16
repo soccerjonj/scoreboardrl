@@ -50,8 +50,11 @@ export const LATER_ROUND_PLAYED = "A later round is already logged, so this resu
 export const hasLaterRound = (links: Array<{ round: string }>, round: RoundKey) =>
   links.some((l) => ROUND_ORDER.indexOf(l.round as RoundKey) > ROUND_ORDER.indexOf(round));
 
-/** Re-reads a round's games from the server and moves the tournament to match. */
-export async function settleRound(tournamentId: string, round: RoundKey): Promise<{ tournament: Tournament; result: LinkGameResult }> {
+/**
+ * Re-reads a round's games from the server and moves the tournament to match.
+ * `reopen: false` is for old games: a run that ended long ago stays ended.
+ */
+export async function settleRound(tournamentId: string, round: RoundKey, { reopen = true } = {}): Promise<{ tournament: Tournament; result: LinkGameResult }> {
   const [t, links] = await Promise.all([
     supabase.from("tournaments").select("*").eq("id", tournamentId).single(),
     supabase.from("tournament_games").select("*").eq("tournament_id", tournamentId),
@@ -69,7 +72,7 @@ export async function settleRound(tournamentId: string, round: RoundKey): Promis
     throw new Error(LATER_ROUND_PLAYED);
   }
   const same = t.data.current_round === standing.current_round && t.data.status === standing.status && t.data.outcome === standing.outcome;
-  if (same) return { tournament: t.data, result };
+  if (same || (!reopen && standing.status === "active")) return { tournament: t.data, result };
 
   // A blocked update comes back as zero rows, not as an error.
   const { data, error } = await supabase.from("tournaments").update(standing).eq("id", tournamentId).select("id");

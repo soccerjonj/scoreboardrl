@@ -50,6 +50,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
   const { saveEdits, deleteGame, removeFromProfile } = useGameActions(rlName);
   const v = viewGame(game, subject);
   const [editing, setEditing] = useState<PlayerEdit[] | null>(null);
+  const [editResult, setEditResult] = useState(game.result);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState<"delete" | "remove" | null>(null);
   const [photo, setPhoto] = useState(false);
@@ -87,7 +88,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
   const save = async () => {
     if (!editing) return;
     setSaving(true);
-    const updated = await saveEdits(game, editing);
+    const updated = await saveEdits(game, editing, editResult);
     setSaving(false);
     if (updated) { onGameChange?.(updated); setEditing(null); }
   };
@@ -104,6 +105,24 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
       <div className="space-y-4">
         <SheetTitle className="text-base">Edit game</SheetTitle>
         <SheetDescription className="text-xs">Changes recalculate contribution and re-link renamed players.</SheetDescription>
+        {isCreator && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Result">
+            {(["win", "loss"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={editResult === r}
+                onClick={() => setEditResult(r)}
+                className={cn(
+                  "h-11 rounded-lg border text-sm font-semibold",
+                  editResult !== r ? "border-border text-muted-foreground" : r === "win" ? "border-win bg-win/15 text-win" : "border-loss bg-loss/15 text-loss"
+                )}
+              >
+                {r === "win" ? "Win" : "Loss"}
+              </button>
+            ))}
+          </div>
+        )}
         <PlayerStatsEditor
           players={editing.map((e) => ({ ...e, name: e.player_name, team: (game.game_players.find((p) => p.id === e.id)?.team ?? "blue") as "blue" | "orange", damage: 0 }))}
           onChange={(ps) => setEditing(ps.map((p, i) => ({ ...editing[i], player_name: p.name, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots, is_mvp: p.is_mvp })))}
@@ -258,7 +277,7 @@ function GameDetail({ game, index, games, onIndexChange, subject, subjectLabel =
           )}
           {canEdit && (
             <ActionButton
-              onClick={() => setEditing(game.game_players.map((p) => ({ id: p.id!, player_name: p.player_name, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots, is_mvp: p.is_mvp })))}
+              onClick={() => { setEditResult(game.result); setEditing(game.game_players.map((p) => ({ id: p.id!, player_name: p.player_name, score: p.score, goals: p.goals, assists: p.assists, saves: p.saves, shots: p.shots, is_mvp: p.is_mvp }))); }}
               icon={<Pencil className="h-4 w-4" />} label="Edit"
             />
           )}

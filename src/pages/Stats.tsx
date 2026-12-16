@@ -14,7 +14,7 @@ import { toRows, type EGame } from "@/lib/statsEngine";
 import { fetchUserGames } from "@/lib/fetchGames";
 import type { GGame } from "@/lib/gameView";
 import { startOfToday } from "@/lib/session";
-import { inSeason, seasonAt, useSeasons } from "@/lib/seasons";
+import { headlineRange, inSeason, seasonAt, useSeasons } from "@/lib/seasons";
 import MeView from "@/components/stats/MeView";
 import SquadView, { type SquadFriend } from "@/components/stats/SquadView";
 import RecordsView from "@/components/stats/RecordsView";
@@ -140,7 +140,7 @@ const Stats = () => {
     const played = new Set(everyRows.map((r) => seasonAt(seasons, r.at)?.number));
     return seasons.filter((s) => s.number !== season?.number && played.has(s.number));
   }, [everyRows, seasons, season?.number]);
-  const range: Range = pickedRange ?? (allRows.filter((r) => r.at >= seasonStart).length >= 15 ? "season" : "all");
+  const range: Range = pickedRange ?? headlineRange(allRows.map((r) => r.at), season);
   const pastSeason = pastSeasons.find((s) => `s${s.number}` === range);
   const inRange = useMemo(() => {
     if (pastSeason) return (at: number) => inSeason(pastSeason, at);

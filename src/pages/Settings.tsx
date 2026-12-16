@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import { useNavigate } from "react-router-dom";
-import { ExternalLink, LayoutList, Loader2, LogOut, Monitor } from "lucide-react";
+import { LayoutList, LogOut } from "lucide-react";
 import AppLayout from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -85,36 +85,6 @@ const Settings = () => {
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${showOnLeaderboard ? "translate-x-6" : "translate-x-1"}`} />
               </button>
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 bg-card">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <Monitor className="w-4 h-4 text-primary" />
-              <p className="text-sm font-semibold">PC Companion</p>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Auto-log games directly from Rocket League on PC. Install the extension, sign in, and matches save automatically.
-            </p>
-            <div className="space-y-1.5 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground/80">Setup:</p>
-              <ol className="space-y-1 list-decimal list-inside">
-                <li>Install the Chrome extension.</li>
-                <li>Sign in with your ScoreboardRL credentials in the extension popup.</li>
-                <li>Set <code className="bg-muted px-1 py-0.5 rounded text-2xs">PacketSendRate=60</code> in <code className="bg-muted px-1 py-0.5 rounded text-2xs">DefaultStatsAPI.ini</code>.</li>
-                <li>Restart Rocket League.</li>
-              </ol>
-            </div>
-            <a
-              href="https://github.com/soccerjonj/scoreboardrl/tree/main/extension"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-medium"
-            >
-              <ExternalLink className="w-3 h-3" />
-              View extension installation guide
-            </a>
           </CardContent>
         </Card>
 

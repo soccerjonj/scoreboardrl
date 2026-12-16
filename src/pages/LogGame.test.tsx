@@ -26,7 +26,9 @@ vi.mock("@/components/game/ScoreboardUploader", () => ({
 }));
 
 import { db, flags, resetDb } from "@/test/fakeSupabase";
-import LogGame from "./LogGame";
+import LogGame, { clearDraft } from "./LogGame";
+import { useGameActions } from "@/hooks/useGameActions";
+import { fetchUserGames } from "@/lib/fetchGames";
 import StartTournamentSheet from "@/components/tournament/StartTournamentSheet";
 
 const click = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
@@ -34,6 +36,7 @@ const run = () => db.tournaments.at(-1)!;
 
 beforeEach(() => {
   localStorage.clear();
+  clearDraft();
   resetDb();
   window.scrollTo = vi.fn();
   URL.createObjectURL = vi.fn(() => "blob:x");
@@ -127,6 +130,93 @@ describe("saving a ranked photo", () => {
     await save();
     await waitFor(() => expect(screen.getByRole("button", { name: "Save game" })).toBeEnabled());
     expect(db.games).toHaveLength(0);
+  });
+});
+
+describe("a game that's already logged", () => {
+  const others = (over: object = {}) => ["Jon", "Kai", "Opp1", "Opp2"].map((name, i) => ({
+    id: `p${i}`, game_id: "old", user_id: ["jon", "kai"][i] ?? null, player_name: name, team: i < 2 ? "blue" : "orange",
+    score: 300, goals: 1, assists: 0, saves: 1, shots: 2, is_mvp: false, submission_status: "approved", ...over,
+  }));
+  const open = async (createdBy: string) => {
+    db.tournaments[0].status = "completed";
+    db.games = [{ id: "old", created_by: createdBy, played_at: "2026-12-01T20:00:00.000Z", game_mode: "2v2", game_type: "competitive", result: "win" }];
+    db.game_players = others();
+    render(<MemoryRouter><LogGame /></MemoryRouter>);
+    await click("photo 2v2 win");
+    await click("Save game");
+  };
+
+  it("isn't saved twice, even weeks later", async () => {
+    await open("jon");
+    await screen.findByText("You've already logged this game");
+    await click("Don't save it again");
+    await screen.findByRole("button", { name: "photo 2v2 win" });
+    expect(db.games).toHaveLength(1);
+  });
+
+  it("can still be saved on purpose", async () => {
+    await open("jon");
+    await click("Save it anyway");
+    await waitFor(() => expect(db.game_players).toHaveLength(8));
+  });
+
+  it("counts once for everybody when you replace a teammate's copy", async () => {
+    await open("kai");
+    await screen.findByText(/already logged this game/);
+    await click("Use mine instead");
+    await waitFor(async () => expect(db.game_players).toHaveLength(8));
+    await waitFor(async () => expect((await fetchUserGames("jon")).map((g) => g.id)).not.toContain("old"));
+    expect(await fetchUserGames("jon")).toHaveLength(1);
+    expect((await fetchUserGames("kai")).map((g) => g.id)).toEqual(["old"]);
+  });
+});
+
+describe("an unsaved game", () => {
+  it("is still there after opening another page", async () => {
+    db.tournaments[0].status = "completed";
+    const page = render(<MemoryRouter><LogGame /></MemoryRouter>);
+    await click("photo 2v2 loss");
+    fireEvent.change(screen.getAllByLabelText("Goals")[0], { target: { value: "7" } });
+    page.unmount();
+    render(<MemoryRouter><LogGame /></MemoryRouter>);
+    await screen.findByText(/hadn't saved this game yet/);
+    expect(screen.getAllByLabelText("Goals")[0]).toHaveValue(7);
+    await click("Save game");
+    await waitFor(() => expect(db.games).toHaveLength(1));
+    expect(db.games[0].result).toBe("loss");
+  });
+});
+
+describe("fixing a saved result", () => {
+  const Fix = ({ id }: { id: string }) => {
+    const { saveEdits } = useGameActions("Jon");
+    return <button onClick={async () => { const [g] = (await fetchUserGames("jon")).filter((x) => x.id === id); await saveEdits(g, [], "win"); }}>fix</button>;
+  };
+
+  it("moves the bracket with it", async () => {
+    await openLog();
+    await click("photo 2v2 loss");
+    await click("Save game");
+    await screen.findByText("Eliminated");
+    const game = db.games[0];
+    game.tournament_games = { ...db.tournament_games[0] };
+    render(<MemoryRouter><Fix id={game.id as string} /></MemoryRouter>);
+    fireEvent.click(screen.getByText("fix"));
+    await waitFor(() => expect(run()).toMatchObject({ status: "active", outcome: null, current_round: "round_2" }));
+    expect(db.games[0].result).toBe("win");
+  });
+
+  it("leaves a run from long ago finished", async () => {
+    Object.assign(db.tournaments[0], { status: "completed", outcome: "eliminated" });
+    const link = { id: "l1", tournament_id: "t1", game_id: "g1", round: "round_1", game_number: 1 };
+    db.tournament_games = [link];
+    db.games = [{ id: "g1", created_by: "jon", played_at: "2026-10-01T20:00:00.000Z", game_mode: "2v2", game_type: "tournament", result: "loss", tournament_games: link }];
+    render(<MemoryRouter><Fix id="g1" /></MemoryRouter>);
+    fireEvent.click(screen.getByText("fix"));
+    await waitFor(() => expect(db.games[0].result).toBe("win"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(run()).toMatchObject({ status: "completed", outcome: "eliminated" });
   });
 });
 

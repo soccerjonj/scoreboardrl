@@ -22,7 +22,7 @@ The Gemini call runs server-side (never in the browser) so the API key stays sec
 - **Tournaments & seasons**
 - **Charts** — stat trends via Recharts
 - **Installable PWA** — works offline-first, installs like a native app
-- **Companion browser extension** — auto-logs games as they finish (`extension/`)
+- **Companion browser extension** (experimental) — auto-logs games as they finish (`extension/`)
 
 ## Tech stack
 
