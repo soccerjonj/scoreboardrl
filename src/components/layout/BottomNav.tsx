@@ -3,7 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
 const FRIEND_PROFILE_RE = /^\/profile\/.+/;
-const SQUAD_RE = /^\/squad\//;
+const WITH_RE = /^\/with\//;
 
 const tabs = [
   { to: "/dashboard", label: "Home",    icon: Home },
@@ -17,7 +17,7 @@ const BottomNav = () => {
   const { pathname } = useLocation();
 
   const isActive = (to: string) => {
-    if (to === "/friends") return pathname === "/friends" || FRIEND_PROFILE_RE.test(pathname) || SQUAD_RE.test(pathname);
+    if (to === "/friends") return pathname === "/friends" || FRIEND_PROFILE_RE.test(pathname) || WITH_RE.test(pathname);
     if (to === "/stats") return pathname === "/stats" || pathname === "/tournaments";
     return pathname === to;
   };

@@ -7,6 +7,7 @@ import AuthLayout from "@/components/auth/AuthLayout";
 import { AuthField, FormError, textLink } from "@/components/auth/AuthField";
 import ResendButton from "@/components/auth/ResendButton";
 import { checkEmail, describeAuthError } from "@/lib/authErrors";
+import { returnPath } from "@/lib/returnTo";
 import { clearAuthLink } from "@/lib/authLink";
 
 /**
@@ -28,7 +29,7 @@ const Auth = () => {
   useEffect(() => clearAuthLink(), []);
 
   // RequireRlName sends brand-new accounts on to onboarding.
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={returnPath() ?? "/dashboard"} replace />;
 
   const form = (kind: "signin" | "signup") => (
     <AuthForm

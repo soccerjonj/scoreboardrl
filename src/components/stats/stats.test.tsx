@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import MeView from "./MeView";
+import SquadDetail from "./SquadDetail";
 import SquadView from "./SquadView";
 import RecordsView from "./RecordsView";
 import { FRIENDS, ME, fakeRows } from "./fixtures";
@@ -47,43 +48,43 @@ describe("Stats views", () => {
   });
 
   it("Squad lists best teammates when nobody is picked", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} onPick={() => {}} />);
     expect(screen.getByRole("heading", { name: "Who you win with" })).toBeInTheDocument();
     expect(screen.getByText("You + Kai")).toBeInTheDocument();
   });
 
   it("Squad includes regular teammates who aren't friends", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS.slice(0, 1)} selected={[]} onSelect={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS.slice(0, 1)} onPick={() => {}} />);
     expect(screen.getByText(/You \+ Kai/)).toBeInTheDocument();
     expect(screen.getByText(/You \+ Rio/)).toBeInTheDocument();
   });
 
   it("Squad leaves out hidden teammates", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} hidden={["u-kai"]} onHiddenChange={() => {}} />);
+    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} onPick={() => {}} hidden={["u-kai"]} onHiddenChange={() => {}} />);
     expect(screen.queryByText(/You \+ Kai/)).not.toBeInTheDocument();
     expect(screen.getByText(/You \+ Rio/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manage who appears in Squad" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Choose who's listed/ })).toBeInTheDocument();
   });
 
   it("Squad says when the filters hide teammates", () => {
-    render(<SquadView rows={rows.slice(-3)} everyRows={rows} friends={FRIENDS} selected={[]} onSelect={() => {}} onShowAll={() => {}} />);
+    render(<SquadView rows={rows.slice(-3)} everyRows={rows} friends={FRIENDS} onPick={() => {}} onShowAll={() => {}} />);
     expect(screen.getByText(/outside these filters/)).toBeInTheDocument();
   });
 
   it("Squad renders a duo comparison", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} />);
+    render(<SquadDetail rows={rows} everyRows={rows} members={FRIENDS.filter((f) => f.id === "u-kai")} />);
     expect(screen.getByRole("heading", { name: "Head to head" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Recent games together" })).toBeInTheDocument();
   });
 
   it("Squad renders a trio comparison with lineups", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai", "u-rio"]} onSelect={() => {}} />);
+    render(<SquadDetail rows={rows} everyRows={rows} members={FRIENDS.filter((f) => ["u-kai", "u-rio"].includes(f.id))} />);
     expect(screen.getByRole("heading", { name: "Head to head" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "When you win as a trio" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "When you win together" })).toBeInTheDocument();
   });
 
   it("Squad switches between stat groups and explains a stat on tap", () => {
-    render(<SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} />);
+    render(<SquadDetail rows={rows} everyRows={rows} members={FRIENDS.filter((f) => f.id === "u-kai")} />);
     fireEvent.click(screen.getByRole("tab", { name: "Attack" }));
     fireEvent.click(screen.getByRole("button", { name: "Shots per goal" }));
     expect(screen.getByText(/Fewer is better/)).toBeInTheDocument();
@@ -97,7 +98,7 @@ describe("Stats views", () => {
     let loads = 0;
     const loadTeammate = async () => { loads++; throw new Error("offline"); };
     const games = { subject: ME, rlName: null, loadTeammate };
-    render(<MemoryRouter><SquadView rows={rows} everyRows={rows} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} games={games} /></MemoryRouter>);
+    render(<MemoryRouter><SquadDetail rows={rows} everyRows={rows} members={FRIENDS.filter((f) => f.id === "u-kai")} games={games} /></MemoryRouter>);
     expect(loads).toBe(0);
     fireEvent.click(screen.getByRole("tab", { name: "Together" }));
     expect(await screen.findByText(/Couldn't load Kai's games/)).toBeInTheDocument();
@@ -107,7 +108,7 @@ describe("Stats views", () => {
   it("Squad lists the tournaments you played together", async () => {
     let tagged = 0;
     const withRun = rows.map((r) => (r.mates.some((m) => m.player_name === "Kai") && tagged++ < 3 ? { ...r, game: { ...r.game, tournament_games: { tournament_id: "t1" } } } : r));
-    render(<MemoryRouter><SquadView rows={withRun} everyRows={withRun} friends={FRIENDS} selected={["u-kai"]} onSelect={() => {}} games={{ subject: ME, rlName: null }} /></MemoryRouter>);
+    render(<MemoryRouter><SquadDetail rows={withRun} everyRows={withRun} members={FRIENDS.filter((f) => f.id === "u-kai")} games={{ subject: ME, rlName: null }} /></MemoryRouter>);
     fireEvent.click(screen.getByRole("tab", { name: "Together" }));
     expect(screen.getByText("Tournaments together")).toBeInTheDocument();
     expect(await screen.findByText("Semi-final")).toBeInTheDocument();

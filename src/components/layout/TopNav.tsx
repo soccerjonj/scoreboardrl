@@ -26,7 +26,7 @@ const TopNav = () => {
         <nav className="flex items-center gap-0.5">
           {tabs.map((tab) => {
             const isFriendProfilePage = FRIEND_PROFILE_RE.test(location.pathname);
-            const active = isFriendProfilePage || location.pathname.startsWith("/squad/")
+            const active = isFriendProfilePage || location.pathname.startsWith("/with/")
               ? tab.to === "/friends"
               : location.pathname === tab.to;
 

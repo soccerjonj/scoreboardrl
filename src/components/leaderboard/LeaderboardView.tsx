@@ -1,339 +1,88 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Face } from "@/components/profile/PlaysWith";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
-import { useSeasons } from "@/lib/seasons";
 import { getLeaderboardCached } from "@/lib/leaderboardCache";
-import { Loader2, Trophy, Medal, Camera, Target, Shield, Star, Globe, Users } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useSeasons } from "@/lib/seasons";
 import { cn } from "@/lib/utils";
 
 type Window = "season" | "7d" | "28d" | "all";
-type Stat   = "games" | "wins" | "goals" | "assists" | "saves" | "score";
+type Stat = "games" | "wins" | "goals" | "assists" | "saves" | "score";
+type Entry = { user_id: string; rl_name: string; avatar_url: string | null; stat_value: number; rank: number };
 
-interface LeaderEntry {
-  user_id:    string;
-  rl_name:    string;
-  avatar_url: string | null;
-  stat_value: number;
-  rank:       number;
-}
-
-const WINDOWS: { value: Window; label: string }[] = [
-  { value: "season", label: "This Season" }, // label overridden dynamically once season loads
-  { value: "7d",     label: "7 Days"      },
-  { value: "28d",    label: "28 Days"     },
-  { value: "all",    label: "All Time"    },
+const STATS: Array<{ v: Stat; label: string }> = [
+  { v: "wins", label: "Wins" }, { v: "goals", label: "Goals" }, { v: "assists", label: "Assists" },
+  { v: "saves", label: "Saves" }, { v: "score", label: "Points" }, { v: "games", label: "Games" },
 ];
 
-const STATS: { value: Stat; label: string; icon: React.ElementType; unit: string }[] = [
-  { value: "games",   label: "Games",   icon: Camera,  unit: "games"   },
-  { value: "wins",    label: "Wins",    icon: Trophy,  unit: "wins"    },
-  { value: "goals",   label: "Goals",   icon: Target,  unit: "goals"   },
-  { value: "assists", label: "Assists", icon: Star,    unit: "assists" },
-  { value: "saves",   label: "Saves",   icon: Shield,  unit: "saves"   },
-  { value: "score",   label: "Points",  icon: Star,    unit: "pts"     },
-];
-
-const rankColors = ["text-gold", "text-tier-silver", "text-tier-bronze"];
-const rankBg     = ["bg-gold/10 border-gold/20", "bg-tier-silver/10 border-tier-silver/20", "bg-tier-bronze/10 border-tier-bronze/20"];
-
-type Scope = "global" | "friends";
-
-type Props = {
-  currentUserId?: string;
-  friendUserIds?: string[];
-};
-
-const LeaderboardView = ({ currentUserId, friendUserIds = [] }: Props) => {
+/** Totals for everybody using the app, from games logged with a photo. */
+export default function LeaderboardView() {
   const { user } = useAuth();
+  const { current: season } = useSeasons();
   const [window, setWindow] = useState<Window>("season");
-  const [stat,   setStat]   = useState<Stat>("games");
-  const [scope,  setScope]  = useState<Scope>("global");
-  const [entries, setEntries] = useState<LeaderEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { current: currentSeason } = useSeasons();
-
-  const hasFriends = friendUserIds.length > 0;
-
-  // Sticky "you" anchor
-  const userRowRef = useRef<HTMLAnchorElement>(null);
-  const [isUserRowVisible, setIsUserRowVisible] = useState(true);
+  const [stat, setStat] = useState<Stat>("wins");
+  const [entries, setEntries] = useState<Entry[] | "failed" | null>(null);
 
   useEffect(() => {
     if (!user) return;
-    const fetch = async () => {
-      setLoading(true);
-      try {
-        const data = await getLeaderboardCached(window, stat);
-        setEntries((data ?? []) as LeaderEntry[]);
-      } catch (err: any) {
-        console.error("Leaderboard fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch();
+    let gone = false;
+    setEntries(null);
+    getLeaderboardCached(window, stat).then((d) => { if (!gone) setEntries((d ?? []) as Entry[]); }, () => { if (!gone) setEntries("failed"); });
+    return () => { gone = true; };
   }, [user, window, stat]);
 
-  const activeStat = STATS.find((s) => s.value === stat)!;
-
-  // "Season 25" rather than "This Season"
-  const seasonLabel = currentSeason?.name ?? "This Season";
-
-  // Friends scope: filter to current user + friends, re-rank within that group,
-  // but preserve the original global rank for display
-  const displayedEntries = useMemo(() => {
-    if (scope === "global") return entries.map((e) => ({ ...e, globalRank: null as number | null }));
-    const allowed = new Set([...(currentUserId ? [currentUserId] : []), ...friendUserIds]);
-    return entries
-      .filter((e) => allowed.has(e.user_id))
-      .map((e, i) => ({ ...e, globalRank: e.rank, rank: i + 1 }));
-  }, [scope, entries, currentUserId, friendUserIds]);
-
-  const myEntry = displayedEntries.find((e) => e.user_id === user?.id);
-
-  // Reset visibility when entries reload (scope/window/stat change)
-  useEffect(() => { setIsUserRowVisible(true); }, [displayedEntries]);
-
-  // Observe the user's actual row; hide anchor when it's in view
-  useEffect(() => {
-    const el = userRowRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsUserRowVisible(entry.isIntersecting),
-      { threshold: 0.5 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [myEntry]);
-
-  // "Ending soon" banner: only fires when ends_at is explicitly set AND within 14 days
-  const showEndingSoon = (() => {
-    if (!currentSeason?.endsAt) return false;
-    const days = (currentSeason.endsAt - Date.now()) / 86_400_000;
-    return days > 0 && days <= 14;
-  })();
-
-  // Label used in the CardDescription
-  const activeWindowLabel = window === "season"
-    ? seasonLabel
-    : WINDOWS.find((w) => w.value === window)?.label ?? window;
+  const list = Array.isArray(entries) ? entries : [];
+  const most = Math.max(1, ...list.map((e) => e.stat_value));
+  const mine = list.find((e) => e.user_id === user?.id);
 
   return (
-    <div className="space-y-3">
-
-      {/* ── Row 1: scope toggle (if friends) + window picker ── */}
-      <div className="flex items-center gap-2">
-        {hasFriends && (
-          <div className="flex p-0.5 rounded-lg bg-muted/50 border border-border/40 shrink-0">
-            <button
-              onClick={() => setScope("global")}
-              className={cn(
-                "flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
-                scope === "global" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Globe className="w-3 h-3" /> Global
-            </button>
-            <button
-              onClick={() => setScope("friends")}
-              className={cn(
-                "flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
-                scope === "friends" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Users className="w-3 h-3" /> Friends
-            </button>
-          </div>
-        )}
-        <div className="flex p-0.5 rounded-lg bg-muted/50 border border-border/40 flex-1">
-          {WINDOWS.map(({ value, label }) => (
-            <button
-              key={value}
-              onClick={() => setWindow(value)}
-              className={cn(
-                "flex-1 px-2 py-1 rounded-md text-xs font-medium transition-colors text-center",
-                window === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {value === "season" ? seasonLabel : label}
-            </button>
-          ))}
-        </div>
+    <section className="space-y-3">
+      <div className="flex gap-2">
+        <Select value={stat} onValueChange={(v) => setStat(v as Stat)}>
+          <SelectTrigger aria-label="Stat" className="flex-1"><SelectValue /></SelectTrigger>
+          <SelectContent>{STATS.map((s) => <SelectItem key={s.v} value={s.v}>Most {s.label.toLowerCase()}</SelectItem>)}</SelectContent>
+        </Select>
+        <Select value={window} onValueChange={(v) => setWindow(v as Window)}>
+          <SelectTrigger aria-label="Time range" className="flex-1"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="season">{season?.name ?? "This season"}</SelectItem>
+            <SelectItem value="7d">Last 7 days</SelectItem>
+            <SelectItem value="28d">Last 28 days</SelectItem>
+            <SelectItem value="all">All time</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Season ending soon banner */}
-      {showEndingSoon && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gold/10 border border-gold/25 text-xs text-gold">
-          <span>⚠</span>
-          <span>{currentSeason!.name} is ending soon — a new season will start shortly.</span>
-        </div>
-      )}
-
-      {/* ── Row 2: stat pills (single scrollable row) ── */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-        {STATS.map(({ value, label, icon: Icon }) => (
-          <button
-            key={value}
-            onClick={() => setStat(value)}
-            className={cn(
-              "flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors shrink-0",
-              stat === value
-                ? "bg-foreground text-background border-foreground"
-                : "bg-card text-muted-foreground border-border/50 hover:text-foreground hover:border-border"
-            )}
-          >
-            <Icon className="w-3 h-3" />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* Rankings card */}
-      <Card className="border-border/50 bg-card overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/30">
-          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <activeStat.icon className="w-3.5 h-3.5 text-primary" />
-            Most {activeStat.label}
-          </span>
-          <span className="text-2xs text-muted-foreground flex items-center gap-1">
-            <Camera className="w-2.5 h-2.5" />
-            {activeWindowLabel}
-          </span>
-        </div>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
-            </div>
-          ) : displayedEntries.length === 0 ? (
-            <div className="py-12 text-center space-y-3 px-4">
-              <Trophy className="w-10 h-10 text-muted-foreground/30 mx-auto" />
-              <p className="font-display font-semibold">No entries yet</p>
-              <p className="text-sm text-muted-foreground">
-                {scope === "friends"
-                  ? "None of your friends have logged games yet."
-                  : "Be the first! Log a game with photo scan to appear here."}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-border/30">
-              {displayedEntries.map((entry, i) => {
-                const isMe   = entry.user_id === user?.id;
-                const isTop3 = i < 3;
-                const profilePath = isMe ? "/profile" : `/profile/${entry.user_id}`;
-                return (
-                  <Link
-                    key={entry.user_id}
-                    ref={isMe ? userRowRef : undefined}
-                    to={profilePath}
-                    className={cn(
-                      "flex items-center gap-3 px-4 py-3 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60",
-                      isMe && "bg-primary/5",
-                      !isMe && "hover:bg-muted/20"
-                    )}
-                  >
-                    {/* Rank */}
-                    <div className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center text-xs font-display font-bold shrink-0",
-                      isTop3 ? cn("border", rankBg[i]) : "bg-muted/30"
-                    )}>
-                      {isTop3
-                        ? <Medal className={cn("w-4 h-4", rankColors[i])} />
-                        : <span className="text-muted-foreground">#{entry.rank}</span>
-                      }
-                    </div>
-
-                    {/* Avatar */}
-                    {entry.avatar_url ? (
-                      <img src={entry.avatar_url} alt={entry.rl_name} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover shrink-0" />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                        <span className="text-xs font-display font-bold text-muted-foreground">
-                          {(entry.rl_name || "?")[0].toUpperCase()}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Name */}
-                    <div className="flex-1 min-w-0">
-                      <p className={cn("font-display font-semibold text-sm truncate", isTop3 && rankColors[i])}>
-                        {entry.rl_name || "Unknown"}
-                        {isMe && <span className="ml-2 text-2xs text-primary font-normal">· you</span>}
-                      </p>
-                      {entry.globalRank != null && (
-                        <p className="text-2xs text-muted-foreground font-mono">
-                          #{entry.globalRank} globally
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Value */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      <activeStat.icon className="w-3 h-3 text-muted-foreground" />
-                      <span className="font-display font-bold text-sm">{entry.stat_value.toLocaleString()}</span>
-                      <span className="text-2xs text-muted-foreground">{activeStat.unit}</span>
-                    </div>
+      {entries === null ? <div className="h-40 animate-pulse rounded-xl bg-card" />
+        : entries === "failed" ? <p className="py-8 text-center text-sm text-muted-foreground">Couldn't load the board. Pull down to try again.</p>
+        : !list.length ? <p className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">Nobody's on this board yet. Log a game with a photo to be first.</p>
+        : (
+          <ol className="overflow-hidden rounded-xl border border-border bg-card">
+            {list.map((e, i) => {
+              const me = e.user_id === user?.id;
+              return (
+                <li key={e.user_id} className={cn(i > 0 && "border-t border-border")}>
+                  <Link to={me ? "/profile" : `/profile/${e.user_id}`} className="flex items-center gap-3 px-3.5 py-3 hover:bg-secondary">
+                    <span className="w-5 font-mono text-sm text-muted-foreground">{e.rank}</span>
+                    <Face name={e.rl_name || "?"} url={e.avatar_url} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className={cn("truncate text-sm font-semibold", me && "text-primary")}>{me ? "You" : e.rl_name || "Unknown"}</span>
+                        <span className="shrink-0 font-mono text-lg font-semibold">{e.stat_value.toLocaleString()}</span>
+                      </span>
+                      <span aria-hidden className="mt-1 block h-1.5 overflow-hidden rounded-full bg-border">
+                        <span className="block h-full rounded-full" style={{ width: `${(e.stat_value / most) * 100}%`, background: me ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))" }} />
+                      </span>
+                    </span>
                   </Link>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Sticky "you" anchor — visible whenever the user's real row is off-screen */}
-      {myEntry && !isUserRowVisible && (() => {
-        const anchorTop3 = myEntry.rank <= 3;
-        const anchorIdx  = myEntry.rank - 1;
-        return (
-          <div className="sticky bottom-16 z-10 rounded-xl border border-primary/30 bg-card/95 backdrop-blur-sm shadow-black/20 overflow-hidden">
-            <div className="flex items-center gap-3 px-4 py-3 bg-primary/5">
-              {/* Rank badge */}
-              <div className={cn(
-                "w-8 h-8 rounded-lg flex items-center justify-center text-xs font-display font-bold shrink-0",
-                anchorTop3 ? cn("border", rankBg[anchorIdx]) : "bg-muted/30"
-              )}>
-                {anchorTop3
-                  ? <Medal className={cn("w-4 h-4", rankColors[anchorIdx])} />
-                  : <span className="text-muted-foreground">#{myEntry.rank}</span>
-                }
-              </div>
-
-              {/* Avatar */}
-              {myEntry.avatar_url ? (
-                <img src={myEntry.avatar_url} alt={myEntry.rl_name} decoding="async" className="w-8 h-8 rounded-full object-cover shrink-0" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-                  <span className="text-xs font-display font-bold text-muted-foreground">
-                    {(myEntry.rl_name || "?")[0].toUpperCase()}
-                  </span>
-                </div>
-              )}
-
-              {/* Name + optional global rank */}
-              <div className="flex-1 min-w-0">
-                <p className={cn("font-display font-semibold text-sm truncate", anchorTop3 && rankColors[anchorIdx])}>
-                  {myEntry.rl_name || "Unknown"}
-                  <span className="ml-2 text-2xs text-primary font-normal">· you</span>
-                </p>
-                {myEntry.globalRank != null && (
-                  <p className="text-2xs text-muted-foreground font-mono">#{myEntry.globalRank} globally</p>
-                )}
-              </div>
-
-              {/* Stat value */}
-              <div className="flex items-center gap-1 shrink-0">
-                <activeStat.icon className="w-3 h-3 text-muted-foreground" />
-                <span className="font-display font-bold text-sm">{myEntry.stat_value.toLocaleString()}</span>
-                <span className="text-2xs text-muted-foreground">{activeStat.unit}</span>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-    </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      {mine && mine.rank > 8 && <p className="text-center text-sm text-muted-foreground">You're <span className="font-mono text-foreground">#{mine.rank}</span> with <span className="font-mono text-foreground">{mine.stat_value.toLocaleString()}</span>.</p>}
+      {Array.isArray(entries) && list.length > 0 && !mine && <p className="text-center text-xs text-muted-foreground">You're not on this board yet. Games logged with a photo count.</p>}
+    </section>
   );
-};
-
-export default LeaderboardView;
+}

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Link as LinkIcon, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { usePlayerProfile, type PlayerProfile } from "@/hooks/usePlayerProfile";
+import { useFriends } from "@/hooks/useFriends";
 import { useSeasonCard } from "@/hooks/useSeasonCard";
 import { useToast } from "@/hooks/use-toast";
+import FriendButton from "@/components/friends/FriendButton";
 import PageSkeleton from "@/components/layout/PageSkeleton";
 import GameList from "@/components/game/GameList";
 import LoadFailed from "@/components/profile/LoadFailed";
@@ -17,6 +19,7 @@ import { fetchUserGames } from "@/lib/fetchGames";
 import type { GGame } from "@/lib/gameView";
 import { cardRows, seasonCards } from "@/lib/playerCard";
 import { buildTarget } from "@/lib/playerMatch";
+import { forgetReturn, rememberReturn } from "@/lib/returnTo";
 import { useSeasons } from "@/lib/seasons";
 import { squadRows, toRows } from "@/lib/statsEngine";
 
@@ -26,12 +29,16 @@ const FriendProfile = () => {
   const { userId } = useParams<{ userId: string }>();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { profile, state, retry } = usePlayerProfile(user ? userId : undefined);
   const [viewer, setViewer] = useState<Viewer | null>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/auth");
-  }, [authLoading, user, navigate]);
+    if (authLoading) return;
+    if (user) return forgetReturn();
+    rememberReturn(pathname); // signing up shouldn't lose whose profile they came for
+    navigate("/auth");
+  }, [authLoading, user, navigate, pathname]);
 
   const viewerId = user?.id;
   useEffect(() => {
@@ -64,6 +71,8 @@ const FriendProfile = () => {
 
 function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | null }) {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const friends = useFriends();
   const { target, cards, active, pick, otherRanks, trophies } = useSeasonCard(profile);
   const { info, games, userId } = profile;
   const name = info.name?.trim() || info.username || "Unknown player";
@@ -91,9 +100,9 @@ function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | 
   return (
     <div className="pb-4">
       <div className="mb-3 flex items-center justify-between">
-        <Link to="/friends" className="-ml-1.5 flex h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft aria-hidden className="h-5 w-5" /> Friends
-        </Link>
+        <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/friends"))} className="-ml-1.5 flex h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ChevronLeft aria-hidden className="h-5 w-5" /> Back
+        </button>
         <button type="button" onClick={copyLink} aria-label="Copy profile link" className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground">
           <LinkIcon className="h-4 w-4" />
         </button>
@@ -104,6 +113,7 @@ function Theirs({ profile, viewer }: { profile: PlayerProfile; viewer: Viewer | 
             title={active.title} name={name} avatarUrl={info.avatarUrl} bio={info.bio} car={info.car}
             rows={active.rows} rank={active.rank} otherRanks={otherRanks} mine={false}
           />
+          <div className="mt-3 flex empty:hidden"><FriendButton id={userId} friends={friends} wide /></div>
         </div>
         <div className="min-w-0 space-y-6">
           {viewer && (

@@ -56,7 +56,7 @@ export default function CompareView({ rows, allRows, everyRows, members, names, 
     <Section title="Head to head" aside={`${rows.length} games`}>
       {/* Running tally across every stat with a winner */}
       <Panel className="space-y-2">
-        <div className={cn("grid items-end text-center", labels.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        <div className="grid items-end gap-2 text-center" style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}>
           {labels.map((l, i) => (
             <div key={i} className="min-w-0">
               <div className={cn("truncate text-xs font-medium", MEMBER_TEXT[i])}>{l}</div>
@@ -129,17 +129,17 @@ export default function CompareView({ rows, allRows, everyRows, members, names, 
 
 function Table({ rows, labels, onOpenGame }: { rows: CompareRow[]; labels: string[]; onOpenGame?: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const trio = labels.length === 3;
+  const trio = labels.length > 2; // or more
   const won = tally(rows, labels.length);
-  const cols = trio ? "grid-cols-[1fr_3.5rem_3.5rem_3.5rem]" : "grid-cols-[4.75rem_1fr_4.75rem]";
+  const cols = labels.length > 3 ? "grid-cols-[1fr_3rem_3rem_3rem_3rem]" : trio ? "grid-cols-[1fr_3.5rem_3.5rem_3.5rem]" : "grid-cols-[4.75rem_1fr_4.75rem]";
   const head = labels.map((l, i) => (
-    <span key={i} className={cn("truncate font-medium", MEMBER_TEXT[i], trio ? "text-right" : i ? "text-right" : "text-left")}>
-      {l} <span className="font-mono opacity-70">{won[i]}</span>
+    <span key={i} className={cn("flex min-w-0 gap-1 font-medium", MEMBER_TEXT[i], (trio || i > 0) && "justify-end")}>
+      <span className="truncate">{l}</span> <span className="font-mono opacity-70">{won[i]}</span>
     </span>
   ));
   return (
     <Panel className="p-0">
-      <div className={cn("grid gap-2 border-b border-border px-3 py-2 text-2xs", cols)}>
+      <div className={cn("grid gap-2 border-b border-border px-3 py-2 text-2xs", trio ? cols : "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]")}>
         {trio ? <><span className="text-muted-foreground">Stats won</span>{head}</> : <>{head[0]}<span className="text-center text-muted-foreground">stats won</span>{head[1]}</>}
       </div>
       <div className="divide-y divide-border">
@@ -166,7 +166,7 @@ function Table({ rows, labels, onOpenGame }: { rows: CompareRow[]; labels: strin
             <div key={r.id} className="px-3 py-2.5">
               {/* The label's hit area covers the row; record values sit above it. */}
               <div className={cn("relative grid items-center gap-2 [&>button:not([aria-expanded])]:z-10", cols)}>
-                {trio ? <>{label}{value(0)}{value(1)}{value(2)}</> : <>{value(0)}{label}{value(1)}</>}
+                {trio ? <>{label}{labels.map((_, i) => value(i))}</> : <>{value(0)}{label}{value(1)}</>}
               </div>
               {r.ranges ? <RangeStrips ranges={r.ranges} /> : !trio && <SplitLine row={r} />}
               {open === r.id && <p className={cn("pt-1.5 text-2xs text-muted-foreground", !trio && "text-center")}>{r.hint}</p>}
@@ -241,7 +241,7 @@ function WhenTables({ rows, everyRows, members, labels }: { rows: Row[]; everyRo
 }
 
 function SplitTable({ title, note, data, labels }: { title: string; note: string; data: Split[]; labels: string[] }) {
-  const cols = labels.length === 3 ? "grid-cols-[1fr_2.5rem_2.75rem_2.75rem_2.75rem]" : "grid-cols-[1fr_3rem_3.5rem_3.5rem]";
+  const cols = labels.length > 3 ? "grid-cols-[1fr_2.25rem_2.5rem_2.5rem_2.5rem_2.5rem]" : labels.length === 3 ? "grid-cols-[1fr_2.5rem_2.75rem_2.75rem_2.75rem]" : "grid-cols-[1fr_3rem_3.5rem_3.5rem]";
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between"><h3 className="text-xs font-medium text-muted-foreground">{title}</h3><span className="text-2xs text-subtle">{note}</span></div>

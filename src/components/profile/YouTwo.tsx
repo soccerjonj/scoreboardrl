@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { compareSquad, tally } from "@/lib/compare";
 import type { PlayerMatchTarget } from "@/lib/playerMatch";
 import { dynamicLine, squadRows, squadStats, type Row } from "@/lib/statsEngine";
+import { togetherPath } from "@/lib/together";
 import { Face } from "./PlaysWith";
 
 type Props = {
@@ -60,7 +61,7 @@ export default function YouTwo({ rows, title, you, them }: Props) {
             </div>
           </div>
         )}
-        <Link to={`/stats?friend=${them.userId}`} className={cn(buttonVariants({ size: "lg" }), "w-full")}>Compare everything</Link>
+        <Link to={togetherPath([them.userId])} className={cn(buttonVariants({ size: "lg" }), "w-full")}>Compare everything</Link>
       </div>
     </section>
   );

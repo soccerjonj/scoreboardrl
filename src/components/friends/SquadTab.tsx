@@ -1,24 +1,34 @@
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Loader2, Users2 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { MoreHorizontal, Plus } from "lucide-react";
+import { Face } from "@/components/profile/PlaysWith";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import SquadCard, { type SquadCardData } from "./SquadCard";
+import { buildTarget } from "@/lib/playerMatch";
+import type { Row } from "@/lib/statsEngine";
+import { togetherPath, togetherRecord } from "@/lib/together";
+import { cn } from "@/lib/utils";
 import SquadEditor, { type SquadFriendOption } from "./SquadEditor";
+
+type SquadCardData = { id: string; name: string; members: Array<{ userId: string; rlName: string; avatarUrl: string | null }> };
 
 interface SquadTabProps {
   friends: SquadFriendOption[];
-  loadingFriends: boolean;
+  /** Your games, for the record with each squad. */
+  rows: Row[];
 }
 
-const SquadTab = ({ friends, loadingFriends }: SquadTabProps) => {
+const SquadTab = ({ friends, rows }: SquadTabProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const [squads, setSquads] = useState<SquadCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [deleting, setDeleting] = useState<SquadCardData | null>(null);
   const [editingSquad, setEditingSquad] = useState<SquadCardData | null>(null);
 
   const loadSquads = useCallback(async () => {
@@ -87,69 +97,60 @@ const SquadTab = ({ friends, loadingFriends }: SquadTabProps) => {
   const openEdit = (squad: SquadCardData) => { setEditingSquad(squad); setEditorOpen(true); };
 
   if (!user) return null;
+  if (loading) return <div className="h-32 animate-pulse rounded-xl bg-card" />;
 
   return (
-    <div className="space-y-4 animate-fade-in-up">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <Users2 className="w-3.5 h-3.5 text-primary" />
-            Your Squads
-          </p>
-          <p className="text-2xs text-muted-foreground/70 mt-0.5">
-            Save your favorite teammate combos to track chemistry over time.
+    <div className="space-y-3">
+      {squads.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card px-4 py-8 text-center">
+          <p className="font-semibold">Save your line-ups</p>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
+            {friends.length ? "Pick two or three friends you queue with to keep your record together in one place." : "Add a couple of friends first, then save the group you queue with."}
           </p>
         </div>
-        <Button
-          onClick={openCreate}
-          variant="hero"
-          size="sm"
-          className="gap-1.5 shrink-0"
-          disabled={friends.length === 0}
-          title={friends.length === 0 ? "Add ScoreboardRL friends first" : undefined}
-        >
-          <Plus className="w-4 h-4" /> New
-        </Button>
-      </div>
-
-      {/* List */}
-      {loading || loadingFriends ? (
-        <div className="flex items-center justify-center py-10">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : squads.length === 0 ? (
-        <Card className="border-border/50 bg-card border-dashed">
-          <CardContent className="py-10 text-center space-y-3">
-            <Users2 className="w-10 h-10 text-muted-foreground/30 mx-auto" />
-            <div>
-              <p className="text-sm text-muted-foreground">No squads yet</p>
-              <p className="text-xs text-muted-foreground/60 mt-1">
-                {friends.length === 0
-                  ? "Add ScoreboardRL friends first, then come back to build your squad."
-                  : "Save your favorite teammate combos to track chemistry over time."}
-              </p>
-            </div>
-            {friends.length > 0 && (
-              <Button onClick={openCreate} variant="outline" size="sm" className="gap-1.5">
-                <Plus className="w-3.5 h-3.5" /> Create your first squad
-              </Button>
-            )}
-          </CardContent>
-        </Card>
       ) : (
-        <div className="space-y-2">
-          {squads.map((s) => (
-            <SquadCard
-              key={s.id}
-              squad={s}
-              viewerUserId={user.id}
-              onEdit={() => openEdit(s)}
-              onDelete={() => handleDelete(s.id)}
-            />
-          ))}
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          {squads.map((s, i) => {
+            const r = togetherRecord(rows, s.members.map((m) => buildTarget(m.userId, [m.rlName])));
+            return (
+              <div key={s.id} className={cn("flex items-center", i > 0 && "border-t border-border")}>
+                <Link to={togetherPath(s.members.map((m) => m.userId))} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3.5 hover:bg-secondary">
+                  <span className="flex shrink-0">{s.members.map((m, k) => <Face key={m.userId} name={m.rlName} url={m.avatarUrl} className={cn("h-10 w-10 ring-2 ring-card", k > 0 && "-ml-3")} />)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{s.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">You, {s.members.map((m) => m.rlName).join(", ")}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-mono text-lg font-semibold leading-tight">{r.games ? `${r.wins}–${r.games - r.wins}` : "–"}</span>
+                    <span className="block text-2xs text-muted-foreground">{r.games ? `${r.games} ${r.games === 1 ? "game" : "games"}` : "No games yet"}</span>
+                  </span>
+                </Link>
+                <DropdownMenu>
+                  <DropdownMenuTrigger aria-label={`Options for ${s.name}`} className="flex h-12 w-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><MoreHorizontal className="h-4 w-4" /></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => openEdit(s)}>Edit squad</DropdownMenuItem>
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeleting(s)}>Delete squad</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            );
+          })}
         </div>
       )}
+      {friends.length > 0 && <Button variant="outline" size="lg" className="w-full" onClick={openCreate}><Plus className="h-4 w-4" /> New squad</Button>}
+
+      <AlertDialog open={!!deleting} onOpenChange={(o) => { if (!o) setDeleting(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>Only the saved group goes. Your games together stay.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (deleting) void handleDelete(deleting.id); }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <SquadEditor
         open={editorOpen}

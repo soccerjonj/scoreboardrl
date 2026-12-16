@@ -17,7 +17,7 @@ const Notifications = lazy(() => import("./pages/Notifications.tsx"));
 const Profile = lazy(() => import("./pages/Profile.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const FriendProfile = lazy(() => import("./pages/FriendProfile.tsx"));
-const SquadCompare = lazy(() => import("./pages/SquadCompare.tsx"));
+const Together = lazy(() => import("./pages/Together.tsx"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
@@ -40,6 +40,7 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/squad" element={<Navigate to="/friends?tab=squad" replace />} />
+              <Route path="/squad/:id/compare" element={<Navigate to="/friends?tab=squad" replace />} />
               <Route path="/leaderboard" element={<Navigate to="/friends?tab=leaderboard" replace />} />
               <Route element={<RequireRlName />}>
                 <Route path="/dashboard" element={<Dashboard />} />
@@ -50,7 +51,7 @@ const App = () => (
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile/:userId" element={<FriendProfile />} />
-                <Route path="/squad/:id/compare" element={<SquadCompare />} />
+                <Route path="/with/:ids" element={<Together />} />
                 <Route path="/tournaments" element={<Tournaments />} />
                 <Route path="/notifications" element={<Notifications />} />
               </Route>

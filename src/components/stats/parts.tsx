@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Fixed colour per seat so a person never needs a legend: you, friend 1, friend 2. */
-export const MEMBER_COLORS = ["hsl(var(--primary))", "hsl(var(--tier-platinum))", "hsl(var(--tier-champion))"];
-export const MEMBER_TEXT = ["text-primary", "text-tier-platinum", "text-tier-champion"];
+/** Fixed colour per seat so a person never needs a legend: you, then up to three friends. */
+export const MEMBER_COLORS = ["hsl(var(--primary))", "hsl(var(--tier-platinum))", "hsl(var(--tier-champion))", "hsl(var(--team-orange))"];
+export const MEMBER_TEXT = ["text-primary", "text-tier-platinum", "text-tier-champion", "text-team-orange"];
 
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 export const fmt = (x: number, digits = 1) =>

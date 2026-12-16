@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { buildTarget } from "@/lib/playerMatch";
 import { squadRows, squadStats, teammates, type Row } from "@/lib/statsEngine";
+import { togetherPath } from "@/lib/together";
 
 type Person = { user_id: string; username: string; rl_account_name: string | null; avatar_url: string | null };
 const PEOPLE = "user_id, username, rl_account_name, avatar_url";
@@ -59,7 +60,7 @@ export default function PlaysWith({ userId, rows, hidden }: { userId: string; ro
       </div>
       <div className="divide-y divide-border overflow-hidden rounded-[10px] border border-border bg-card">
         {top.map((t) => (
-          <Link key={t.id} to={t.target.userId ? `/profile/${t.target.userId}` : `/stats?friend=${encodeURIComponent(t.id)}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-secondary">
+          <Link key={t.id} to={togetherPath([t.target.userId ?? t.id])} className="flex items-center gap-3 px-3 py-2.5 hover:bg-secondary">
             <Face name={t.label} url={t.avatar} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{t.label}</span>

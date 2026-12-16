@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import AuthForm from "@/components/auth/AuthForm";
 import { getAuthLink } from "@/lib/authLink";
+import { returnPath } from "@/lib/returnTo";
 import { Camera, BarChart3, Users } from "lucide-react";
 import Logo from "@/components/ui/Logo";
 
@@ -18,7 +19,7 @@ const Index = () => {
   // Emailed links land here: confirmations always, resets if their own page
   // isn't on the allow-list.
   const link = getAuthLink();
-  if (user) return <Navigate to={link.type === "recovery" ? "/reset-password" : "/dashboard"} replace />;
+  if (user) return <Navigate to={link.type === "recovery" ? "/reset-password" : returnPath() ?? "/dashboard"} replace />;
   if (link.failed) return <Navigate to="/auth?mode=signin" replace state={{ linkExpired: true }} />;
 
   return (

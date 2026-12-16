@@ -1,3 +1,4 @@
+import { returnPath } from "@/lib/returnTo";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -50,7 +51,7 @@ const Onboarding = () => {
         return;
       }
       await saveRlName(userId, cleaned);
-      navigate("/dashboard", { replace: true });
+      navigate(returnPath() ?? "/dashboard", { replace: true });
     } catch {
       setError("We couldn't save that. Check your connection and try again.");
     } finally {
