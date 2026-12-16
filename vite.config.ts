@@ -56,6 +56,7 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp}"],
+        globIgnores: ["og.png"], // only link previews use it
         // Don't cache Supabase API calls — always fetch fresh
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api/, /^\/rest/, /^\/auth\/v1/],
