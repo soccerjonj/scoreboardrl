@@ -58,7 +58,7 @@ function Share({ userId, card }: Pick<Props, "userId" | "card">) {
     const url = `${window.location.origin}/profile/${userId}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast({ title: "Profile link copied", description: "People need to sign in to open it." });
+      toast({ title: "Profile link copied", description: "Anyone can open it, unless you turned off your public card in Settings." });
     } catch {
       toast({ title: "Profile link", description: url });
     }

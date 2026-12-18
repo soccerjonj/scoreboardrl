@@ -12,6 +12,7 @@ import PageSkeleton from "@/components/layout/PageSkeleton";
 import GameList from "@/components/game/GameList";
 import LoadFailed from "@/components/profile/LoadFailed";
 import PlayerCard from "@/components/profile/PlayerCard";
+import PublicProfile from "@/components/profile/PublicProfile";
 import SeasonCards from "@/components/profile/SeasonCards";
 import Trophies from "@/components/profile/Trophies";
 import YouTwo from "@/components/profile/YouTwo";
@@ -28,17 +29,15 @@ type Viewer = { userId: string; name: string | null; avatarUrl: string | null; g
 const FriendProfile = () => {
   const { userId } = useParams<{ userId: string }>();
   const { user, loading: authLoading } = useAuth();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const { profile, state, retry } = usePlayerProfile(user ? userId : undefined);
   const [viewer, setViewer] = useState<Viewer | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
-    if (user) return forgetReturn();
-    rememberReturn(pathname); // signing up shouldn't lose whose profile they came for
-    navigate("/auth");
-  }, [authLoading, user, navigate, pathname]);
+    if (user) forgetReturn();
+    else rememberReturn(pathname); // signing up shouldn't lose whose profile they came for
+  }, [authLoading, user, pathname]);
 
   const viewerId = user?.id;
   useEffect(() => {
@@ -54,6 +53,7 @@ const FriendProfile = () => {
     return () => { gone = true; };
   }, [viewerId]);
 
+  if (!authLoading && !user && userId) return <PublicProfile userId={userId} />;
   if (user && userId === user.id) return <Navigate to="/profile" replace />;
   if (state === "missing") {
     return (

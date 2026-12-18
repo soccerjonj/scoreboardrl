@@ -62,8 +62,8 @@ const Settings = () => {
               <div className="flex items-start gap-2">
                 <LayoutList className="w-4 h-4 text-muted-foreground mt-0.5" />
                 <div>
-                  <p className="text-sm font-medium">Appear on leaderboard</p>
-                  <p className="text-xs text-muted-foreground">Show your name in the global photo-parse rankings.</p>
+                  <p className="text-sm font-medium">Public card and leaderboard</p>
+                  <p className="text-xs text-muted-foreground">Anyone with your profile link sees your card, and you appear in the rankings.</p>
                 </div>
               </div>
               <button

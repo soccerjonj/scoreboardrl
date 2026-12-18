@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppShell } from "@/components/layout/AppLayout";
 import { hasRlName, rlNameKnown } from "@/lib/rlName";
@@ -12,6 +12,7 @@ import { hasRlName, rlNameKnown } from "@/lib/rlName";
 const RequireRlName = () => {
   const { user, loading } = useAuth();
   const userId = user?.id;
+  const { pathname } = useLocation();
   const [checked, setChecked] = useState<{ userId: string; ok: boolean } | null>(null);
 
   useEffect(() => {
@@ -24,6 +25,8 @@ const RequireRlName = () => {
     return () => { stale = true; };
   }, [userId]);
 
+  // A shared profile link opens for anyone, without the app around it.
+  if (!userId && pathname.startsWith("/profile/")) return loading ? <div className="min-h-dvh bg-background" /> : <Outlet />;
   // Signed-out visitors are sent to sign in by the pages themselves.
   if (loading || !userId || rlNameKnown(userId)) return <AppShell />;
   if (checked?.userId !== userId) return <div className="min-h-dvh bg-background" />;
