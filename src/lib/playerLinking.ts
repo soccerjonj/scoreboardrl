@@ -13,7 +13,8 @@ export function oneLetterOff(a: string, b: string): boolean {
   return Math.max(a.length, b.length) - i - j === 1;
 }
 
-type NamedProfile = { user_id: string; rl_account_name: string | null };
+/** `rl_account_name` is the name as read; `account_name` is how the account spells it, when they differ. */
+type NamedProfile = { user_id: string; rl_account_name: string | null; account_name?: string | null };
 
 /**
  * Find the accounts behind the names on a scoreboard, ignoring case (names read
@@ -57,7 +58,7 @@ export async function lookupProfilesByPlayerNames(names: string[], actorId: stri
   for (const key of wanted.keys()) {
     if (found.has(key)) continue;
     const close = ((knownProfiles ?? []) as NamedProfile[]).filter((p) => !taken.has(p.user_id) && oneLetterOff(key, norm(p.rl_account_name ?? "")));
-    if (close.length === 1) { found.set(key, { ...close[0], rl_account_name: wanted.get(key)! }); taken.add(close[0].user_id); }
+    if (close.length === 1) { found.set(key, { ...close[0], rl_account_name: wanted.get(key)!, account_name: close[0].rl_account_name }); taken.add(close[0].user_id); }
   }
   return [...found.values()];
 }

@@ -42,7 +42,7 @@ export type GameToSave = {
   /** Your rank after the game, from the large text under the scoreboard. */
   newRank: ParsedRank | null;
   /** Accounts behind the names on the board. */
-  linked: Array<{ user_id: string; rl_account_name: string | null }>;
+  linked: Array<{ user_id: string; rl_account_name: string | null; account_name?: string | null }>;
   friendIds: Set<string>;
   /** People this match already counts for through somebody else's copy. */
   alreadyCounted?: Set<string | null | undefined>;
@@ -94,6 +94,8 @@ export async function saveGame(g: GameToSave): Promise<{ id: string; notify: ToN
   if (error) throw error;
 
   const idOf = new Map(g.linked.filter((p) => p.rl_account_name).map((p) => [norm(p.rl_account_name!), p.user_id]));
+  // A linked teammate goes in under their account's spelling, not the photo's misreading of it.
+  const spelling = new Map(g.linked.filter((p) => p.rl_account_name).map((p) => [norm(p.rl_account_name!), p.account_name ?? p.rl_account_name!]));
   const contribution = calculateContributionScores(g.players);
   const dropshot = g.gameMode === "dropshot_3v3";
   const rows = g.players.map((p) => {
@@ -104,7 +106,7 @@ export async function saveGame(g: GameToSave): Promise<{ id: string; notify: ToN
     const rank = mine && ranked && g.newRank ? g.newRank : p;
     return {
       game_id: game.id,
-      player_name: p.name,
+      player_name: userId && userId !== g.userId ? spelling.get(norm(p.name)) ?? p.name : p.name,
       team: p.team,
       score: p.score,
       goals: p.goals,

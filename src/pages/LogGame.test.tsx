@@ -6,7 +6,8 @@ vi.mock("@/integrations/supabase/client", () => import("@/test/fakeSupabase"));
 const user = vi.hoisted(() => ({ id: "jon" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, loading: false }) }));
 vi.mock("@/components/layout/AppLayout", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("@/lib/playerLinking", () => ({ lookupProfilesByPlayerNames: async () => [] }));
+const found = vi.hoisted(() => ({ linked: [] as unknown[] }));
+vi.mock("@/lib/playerLinking", () => ({ lookupProfilesByPlayerNames: async () => found.linked }));
 vi.mock("@/lib/appConfig", () => ({ screenshotsEnabled: async () => false }));
 
 // Stands in for taking a photo: one button per scoreboard the parser could return.
@@ -35,6 +36,7 @@ const click = async (name: string | RegExp) => fireEvent.click(await screen.find
 const run = () => db.tournaments.at(-1)!;
 
 beforeEach(() => {
+  found.linked = [];
   localStorage.clear();
   clearDraft();
   resetDb();
@@ -116,6 +118,13 @@ describe("saving a ranked photo", () => {
     await click("photo 2v2 win");
     await click("Save game");
   };
+
+  it("saves a misread teammate under their account's spelling", async () => {
+    found.linked = [{ user_id: "kai", rl_account_name: "Kai", account_name: "KaiRL" }];
+    await save();
+    await waitFor(() => expect(db.game_players).toHaveLength(4));
+    expect(db.game_players.map((p) => [p.player_name, p.user_id])).toEqual([["Jon", "jon"], ["KaiRL", "kai"], ["Opp1", null], ["Opp2", null]]);
+  });
 
   it("saves ranks the reader wrote its own way, and yours from the Current Tier text", async () => {
     await save();
