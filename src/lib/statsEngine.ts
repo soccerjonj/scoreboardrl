@@ -10,7 +10,7 @@
  *  • "share"  — a player's fraction of their team's total for a stat.
  */
 import { buildTarget, matchesTarget, normalizeName, type PlayerMatchTarget } from "@/lib/playerMatch";
-import { SESSION_GAP_MS } from "@/lib/session";
+import { sessionNumbers } from "@/lib/session";
 import { modeName } from "@/lib/gameView";
 
 export type EPlayer = {
@@ -284,9 +284,10 @@ export function standoutTimes(cells: Tally[][]) {
 export function bySessionIndex(rows: Row[], cap = 6, all: Row[] = rows): Tally[] {
   const out = Array.from({ length: cap }, () => ({ wins: 0, games: 0 }));
   const wanted = new Set(rows.map((r) => r.game.id));
+  const numbers = sessionNumbers(all);
   let idx = 0;
   all.forEach((r, i) => {
-    idx = i > 0 && r.at - all[i - 1].at <= SESSION_GAP_MS ? idx + 1 : 0;
+    idx = i > 0 && numbers[i] === numbers[i - 1] ? idx + 1 : 0;
     if (!wanted.has(r.game.id)) return;
     const slot = out[Math.min(idx, cap - 1)];
     slot.games++;
@@ -339,8 +340,9 @@ export function records(rows: Row[]): RecordEntry[] {
     return { value: bestRun, at: end?.at };
   };
   const sessions: Row[][] = [];
+  const numbers = sessionNumbers(rows);
   rows.forEach((r, i) => {
-    if (i === 0 || r.at - rows[i - 1].at > SESSION_GAP_MS) sessions.push([]);
+    if (i === 0 || numbers[i] !== numbers[i - 1]) sessions.push([]);
     sessions[sessions.length - 1].push(r);
   });
   const sessionMmr = sessions.map((s) => sum(s.map((r) => r.me.mmr_change ?? 0)));

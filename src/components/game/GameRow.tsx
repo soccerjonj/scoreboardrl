@@ -12,12 +12,14 @@ type Props = {
   showDate?: boolean;
   /** Said instead of your line when you aren't on the scoreboard. */
   missing?: string;
+  /** Teammates you were playing with on purpose, named even if they aren't friends in the app. */
+  regulars?: GPlayer[];
 };
 
 /** One game in a list: score, your line, who you played with, MMR. The whole row opens the detail sheet. */
-export default function GameRow({ view, colorOf, isPB, onClick, showDate, missing = "Not in this game" }: Props) {
+export default function GameRow({ view, colorOf, isPB, onClick, showDate, missing = "Not in this game", regulars = [] }: Props) {
   const { me, win, goalsFor, goalsAgainst, mates, teamSize, modeLabel, mmrChange, game } = view;
-  const named = mates.map((p) => ({ p, color: colorOf?.(p) ?? null })).filter((x) => x.color);
+  const named = mates.map((p) => ({ p, color: colorOf?.(p) ?? null })).filter((x) => x.color || regulars.includes(x.p));
   const at = new Date(game.played_at);
   const withLine = teamSize === 1 ? null
     : named.length ? named.map((x) => x.p.player_name).join(", ")
@@ -42,7 +44,7 @@ export default function GameRow({ view, colorOf, isPB, onClick, showDate, missin
           {withLine && (
             <>
               <span aria-hidden>·</span>
-              {named.map((x, i) => <span key={i} className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: x.color! }} aria-hidden />)}
+              {named.filter((x) => x.color).map((x, i) => <span key={i} className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: x.color! }} aria-hidden />)}
               <span className="truncate">{withLine}</span>
             </>
           )}

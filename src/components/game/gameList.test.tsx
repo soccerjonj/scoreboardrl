@@ -29,7 +29,7 @@ describe("GameList", () => {
     setup();
     fireEvent.click(screen.getAllByRole("button", { name: /^Win 3 to 1/ })[0]);
     expect(screen.getByText("vs your average")).toBeInTheDocument();
-    expect(screen.getByText("Kai").closest("a")).toHaveAttribute("href", "/profile/u-kai");
+    expect(screen.getByRole("link", { name: /Kai/ })).toHaveAttribute("href", "/profile/u-kai");
     expect(screen.getByRole("button", { name: "Newer game" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Older game" }));
     expect(screen.getByRole("button", { name: "Newer game" })).toBeEnabled();

@@ -85,14 +85,14 @@ const Dashboard = () => {
     const recap = buildSessionRecap(games, latest.games[0].id, me);
     const main = recap?.mmr?.mode;
     return {
-      key: latest.games[0].id,
+      recapId: latest.games[0].id,
       day: latest.label,
       startAt: played[0].played_at,
       live: Date.now() - Date.parse(latest.games[0].played_at) < SESSION_GAP_MS,
       games: played.map((g) => ({ id: g.id, win: g.result === "win", mmr: g.game_type === "competitive" && g.game_mode === main ? viewGame(g, me).me?.mmr ?? null : null })),
       mmr: recap?.mmr ? { net: recap.mmr.net, mode: modeName(recap.mmr.mode) } : null,
       headline: recap?.headline ?? null,
-      mate: recap?.people[1]?.name ?? null,
+      mate: latest.with.length ? latest.with.join(" & ") : null,
     };
   }, [games, me]);
 
@@ -135,7 +135,7 @@ const Dashboard = () => {
       <h1 className="sr-only">Home</h1>
       <div className="grid gap-6 md:grid-cols-[minmax(0,380px)_minmax(0,1fr)] md:gap-8">
         <div className="space-y-3 md:sticky md:top-20 md:self-start">
-          {session && <SessionCard {...session} onRecap={() => setRecapOf(session.key)} />}
+          {session && <SessionCard {...session} onRecap={() => setRecapOf(session.recapId)} />}
 
           {shownRanks.length > 0 ? (
             <Link to="/stats" aria-label="Your ranks. Open stats" className="grid divide-x divide-border rounded-xl border border-border bg-card hover:bg-secondary" style={{ gridTemplateColumns: `repeat(${shownRanks.length}, minmax(0, 1fr))` }}>

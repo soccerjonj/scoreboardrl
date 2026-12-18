@@ -7,7 +7,7 @@
 import { differenceInCalendarDays, format } from "date-fns";
 import { matchesTarget, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { getGameCategory, isExtraMode, EXTRA_MODE_LABELS, TOURNAMENT_TYPE_LABELS, type GameCategory } from "@/lib/gameModes";
-import { SESSION_GAP_MS } from "@/lib/session";
+import { parties, sessionNumbers } from "@/lib/session";
 
 export type GPlayer = {
   id?: string;
@@ -122,7 +122,13 @@ export function viewGame(game: GGame, subject: PlayerMatchTarget): GameView {
   };
 }
 
-export type SessionGroup = { key: string; label: string; games: GGame[]; wins: number; losses: number; mmr: number | null };
+export type SessionGroup = {
+  key: string; label: string; games: GGame[]; wins: number; losses: number; mmr: number | null;
+  /** Who you played with; empty for solo queue. */
+  with: string[];
+  /** Those same people in each game, by game id, under whatever name that scoreboard gave them. */
+  partyIn: Record<string, GPlayer[]>;
+};
 
 /** Friendly label for the day a session started. */
 export function dayLabel(at: Date, now = new Date()): string {
@@ -133,23 +139,24 @@ export function dayLabel(at: Date, now = new Date()): string {
   return format(at, at.getFullYear() === now.getFullYear() ? "MMM d" : "MMM d, yyyy");
 }
 
-/** Group newest-first games into play sessions (gaps of 3h or more split them). */
+/** Group newest-first games into play sessions: a 3-hour break or a change of teammates splits them. */
 export function groupSessions(games: GGame[], subject: PlayerMatchTarget, now = new Date()): SessionGroup[] {
+  const views = games.map((g) => viewGame(g, subject)).reverse();
+  const sittings = views.map((v) => ({ at: new Date(v.game.played_at).getTime(), mates: v.mates }));
+  const numbers = sessionNumbers(sittings).reverse();
+  const party = parties(sittings).reverse();
   const groups: SessionGroup[] = [];
-  let prev: number | null = null;
-  for (const g of games) {
-    const at = new Date(g.played_at).getTime();
-    if (prev === null || prev - at > SESSION_GAP_MS) {
-      groups.push({ key: g.id, label: "", games: [], wins: 0, losses: 0, mmr: null });
-    }
+  games.forEach((g, i) => {
+    // Everyone in a session played with the same people, so its latest game says who.
+    if (i === 0 || numbers[i] !== numbers[i - 1]) groups.push({ key: g.id, label: "", games: [], wins: 0, losses: 0, mmr: null, with: party[i].map((p) => p.player_name), partyIn: {} });
     const s = groups[groups.length - 1];
     s.games.push(g);
+    s.partyIn[g.id] = party[i];
     if (g.result === "win") s.wins++;
     else if (g.result === "loss") s.losses++;
-    const ch = viewGame(g, subject).mmrChange;
+    const ch = views[games.length - 1 - i].mmrChange;
     if (ch != null) s.mmr = (s.mmr ?? 0) + ch;
-    prev = at;
-  }
+  });
   // Label by when the session started (its oldest game). Repeat labels get a time.
   const seen = new Map<string, number>();
   for (const s of groups) {

@@ -61,3 +61,17 @@ describe("helpers", () => {
     expect(personalBestIds(games.slice(0, 5), me).size).toBe(0);
   });
 });
+
+describe("groupSessions by teammates", () => {
+  it("splits an evening by who you played with, and says who", async () => {
+    const { groupSessions } = await import("./gameView");
+    const me = { userId: "me", names: ["me"] };
+    const g = (id: string, minutes: number, mate: string) => ({
+      id, played_at: new Date(Date.UTC(2026, 11, 17, 19, minutes)).toISOString(), game_mode: "2v2", game_type: "competitive", result: "win", created_by: "me",
+      game_players: [{ user_id: "me", player_name: "me", team: "blue", score: 1, goals: 0, assists: 0, saves: 0, shots: 0, is_mvp: false },
+        { user_id: null, player_name: mate, team: "blue", score: 1, goals: 0, assists: 0, saves: 0, shots: 0, is_mvp: false }],
+    });
+    const groups = groupSessions([g("d", 90, "Kai"), g("c", 80, "Kai"), g("b", 10, "Drew"), g("a", 0, "Drew")] as never, me, new Date(Date.UTC(2026, 11, 18, 12)));
+    expect(groups.map((s) => [s.games.map((x) => x.id).join(""), s.with.join()])).toEqual([["dc", "Kai"], ["ba", "Drew"]]);
+  });
+});

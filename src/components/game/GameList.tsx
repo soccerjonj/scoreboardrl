@@ -88,9 +88,10 @@ export default function GameList({
 
   if (!games.length) return <>{empty ?? null}{otherSheet}</>;
 
-  const row = (g: GGame) => (
+  const row = (g: GGame, regulars?: GPlayer[]) => (
     <GameRow
       key={g.id}
+      regulars={regulars}
       view={viewGame(g, subject)}
       colorOf={colorOf}
       isPB={pbs.has(g.id)}
@@ -110,9 +111,12 @@ export default function GameList({
               {season && season !== (i > 0 ? seasonName(seasons, sessions[i - 1]) : null) && (
                 <h2 className={cn("border-b border-border px-0.5 pb-2 mb-3 text-base font-semibold", i > 0 && "pt-4")}>{season}</h2>
               )}
-              <div className="flex items-baseline justify-between px-0.5 pb-0.5">
-                <span className="text-sm font-medium">{s.label}</span>
-                <span className="text-2xs text-muted-foreground">
+              <div className="flex items-baseline justify-between gap-3 px-0.5 pb-0.5">
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{s.label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{s.with.length ? `With ${s.with.join(" & ")}` : "Solo queue"}</span>
+                </span>
+                <span className="shrink-0 text-2xs text-muted-foreground">
                   <span className={cn("font-mono", s.wins >= s.losses ? "text-win" : "text-loss")}>{s.wins}–{s.losses}</span>
                   {s.mmr != null && s.mmr !== 0 && (
                     <> · <span className={cn("font-mono", s.mmr > 0 ? "text-win" : "text-loss")}>{s.mmr > 0 ? "+" : "−"}{Math.abs(s.mmr)}</span></>
@@ -122,13 +126,13 @@ export default function GameList({
                   )}
                 </span>
               </div>
-              {s.visible.map(row)}
+              {s.visible.map((g) => row(g, s.partyIn[g.id]))}
             </div>
             );
           })}
         </div>
       ) : (
-        <div className="space-y-1">{shown.map(row)}</div>
+        <div className="space-y-1">{shown.map((g) => row(g))}</div>
       )}
       <GameSheet
         games={games}

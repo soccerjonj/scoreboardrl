@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { modeName, tournamentLinkOf, viewGame, type GGame, type GPlayer, type GameView } from "@/lib/gameView";
 import { normalizeName, type PlayerMatchTarget } from "@/lib/playerMatch";
 import { oneLetterOff } from "@/lib/playerLinking";
-import { SESSION_GAP_MS } from "@/lib/session";
+import { sessionNumbers } from "@/lib/session";
 import { ROUND_ORDER, isBo3, standingAfter, type RoundKey } from "@/lib/tournamentProgress";
 
 export type Friend = { userId: string; name: string; avatarUrl: string | null };
@@ -105,14 +105,12 @@ const count = (n: number) => WORDS[n] ?? String(n);
 const time = (g: { played_at: string }) => new Date(g.played_at).getTime();
 
 /** The games played in one sitting with this one, oldest first. */
-export function sessionAround(games: GGame[], gameId: string): GGame[] {
+export function sessionAround(games: GGame[], gameId: string, mates: (g: GGame) => GPlayer[] = () => []): GGame[] {
   const sorted = [...games].sort((a, b) => time(a) - time(b));
   const at = sorted.findIndex((g) => g.id === gameId);
   if (at < 0) return [];
-  let from = at, to = at;
-  while (from > 0 && time(sorted[from]) - time(sorted[from - 1]) <= SESSION_GAP_MS) from--;
-  while (to < sorted.length - 1 && time(sorted[to + 1]) - time(sorted[to]) <= SESSION_GAP_MS) to++;
-  return sorted.slice(from, to + 1);
+  const numbers = sessionNumbers(sorted.map((g) => ({ at: time(g), mates: mates(g) })));
+  return sorted.filter((_, i) => numbers[i] === numbers[at]);
 }
 
 function toRecapGame(game: GGame, target: PlayerMatchTarget): RecapGame | null {
@@ -333,7 +331,7 @@ function storyOf(r: Pick<SessionRecap, "games" | "wins" | "losses" | "chapters" 
 export function buildSessionRecap(history: GGame[], gameId: string, target: PlayerMatchTarget, friends: Friend[] = [], me: Partial<Friend> = {}): SessionRecap | null {
   const mine = history.map((g) => toRecapGame(g, target)).filter((g): g is RecapGame => !!g)
     .sort((a, b) => time(a.view.game) - time(b.view.game));
-  const ids = new Set(sessionAround(mine.map((g) => g.view.game), gameId).map((g) => g.id));
+  const ids = new Set(sessionAround(mine.map((g) => g.view.game), gameId, (g) => mine.find((m) => m.view.game === g)!.view.mates).map((g) => g.id));
   const games = mine.filter((g) => ids.has(g.id));
   if (games.length < 2) return null;
   const startAt = games[0].view.game.played_at;
